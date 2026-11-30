@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auronix_app/app/design/theme/app_colors.dart';
 import 'package:auronix_app/app/design/theme/theme_extensions.dart';
 import 'package:auronix_app/features/trips/domain/models/request/trip_request.dart';
@@ -7,12 +9,13 @@ import 'package:auronix_app/shared/atoms/text/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-class TripRequestBottomCard extends StatelessWidget {
+class TripRequestBottomCard extends StatefulWidget {
   const TripRequestBottomCard({
     required this.request,
     required this.onAccept,
     required this.onReject,
     this.isLoading = false,
+    this.timeout = const Duration(seconds: 15),
     super.key,
   });
 
@@ -20,9 +23,64 @@ class TripRequestBottomCard extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onReject;
   final bool isLoading;
+  final Duration timeout;
+
+  @override
+  State<TripRequestBottomCard> createState() => _TripRequestBottomCardState();
+}
+
+class _TripRequestBottomCardState extends State<TripRequestBottomCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _countdown;
+  Timer? _timer;
+  bool _resolved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _countdown = AnimationController(vsync: this);
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _resolved = false;
+    final timeout = widget.timeout.isNegative ? Duration.zero : widget.timeout;
+    _countdown.duration = timeout;
+    _countdown.reverse(from: 1);
+    _timer = Timer(timeout, () {
+      _countdown.value = 0;
+      _resolve(widget.onReject);
+    });
+  }
+
+  void _resolve(VoidCallback callback) {
+    if (_resolved) return;
+    _timer?.cancel();
+    _countdown.stop();
+    setState(() => _resolved = true);
+    callback();
+  }
+
+  @override
+  void didUpdateWidget(covariant TripRequestBottomCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request.id != widget.request.id) {
+      _startCountdown();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _countdown.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final request = widget.request;
+    final isLoading = widget.isLoading;
     final cardBg = context.appColors.mapCardBg;
     final textColor = context.appColors.text;
     final mutedColor = context.appColors.textSecondary;
@@ -47,11 +105,14 @@ class TripRequestBottomCard extends StatelessWidget {
           // ── Header ────────────────────────────────────────────────────
           Row(
             children: [
-              AppText(
-                request.clientName,
-                variant: AppTextVariant.titleSmall,
-                color: textColor,
-                fontWeight: FontWeight.w700,
+              Flexible(
+                child: AppText(
+                  request.clientName,
+                  variant: AppTextVariant.titleSmall,
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                  maxLines: 1,
+                ),
               ),
               8.horizontalSpace,
               Icon(Icons.star_rounded, color: AppColors.third, size: 16.r),
@@ -66,6 +127,19 @@ class TripRequestBottomCard extends StatelessWidget {
                 '${request.distanceKm} km',
                 variant: AppTextVariant.bodySmall,
                 color: mutedColor,
+              ),
+              12.horizontalSpace,
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: AnimatedBuilder(
+                  animation: _countdown,
+                  builder: (context, child) => CircularProgressIndicator(
+                    value: _countdown.value,
+                    strokeWidth: 3,
+                    semanticsLabel: 'Tiempo restante de la oferta',
+                  ),
+                ),
               ),
             ],
           ),
@@ -110,8 +184,8 @@ class TripRequestBottomCard extends StatelessWidget {
                 child: AppButton(
                   label: 'RECHAZAR',
                   variant: AppButtonVariant.outlined,
-                  isDisabled: isLoading,
-                  onPressed: onReject,
+                  isDisabled: isLoading || _resolved,
+                  onPressed: () => _resolve(widget.onReject),
                   expand: true,
                 ),
               ),
@@ -121,7 +195,8 @@ class TripRequestBottomCard extends StatelessWidget {
                   label: 'ACEPTAR',
                   variant: AppButtonVariant.filled,
                   isLoading: isLoading,
-                  onPressed: onAccept,
+                  isDisabled: _resolved,
+                  onPressed: () => _resolve(widget.onAccept),
                   expand: true,
                 ),
               ),
