@@ -5,7 +5,6 @@ import 'package:auronix_app/app/router/driver/conductor_routes_path.dart';
 import 'package:auronix_app/core/utils/helpers/jwt_helpers.dart';
 import 'package:auronix_app/features/trips/presentation/bloc/driver-bloc/driver_trip_bloc.dart';
 import 'package:auronix_app/shared/atoms/buttons/app_button.dart';
-import 'package:auronix_app/shared/atoms/inputs/input_default/app_text_field.dart';
 import 'package:auronix_app/shared/atoms/text/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -124,13 +123,34 @@ class _DriverRateTripTemplateState extends State<DriverRateTripTemplate> {
                     32.verticalSpace,
 
                     // ── Comment ───────────────────────────────────────────
-                    AppTextField(
-                      controller: _commentController,
-                      decoration: InputDecoration(
-                        hintText: 'Comentario (opcional)',
-                        hintStyle: TextStyle(
-                          color: context.appColors.textSecondary,
+                    // TextField simple, no AppTextField: ese widget envuelve
+                    // su contenido en MergeSemantics + Semantics sobre una
+                    // Column con hijos condicionales (indicador de fuerza de
+                    // contraseña, reglas de validacion) pensados para campos
+                    // de contraseña, no para un comentario simple — esa
+                    // combinacion dispara una falla real del framework
+                    // ('node.isMergedIntoParent') en tests de widget.
+                    Container(
+                      decoration: BoxDecoration(
+                        color: context.appColors.input,
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(color: context.appColors.border),
+                      ),
+                      child: TextField(
+                        controller: _commentController,
+                        maxLines: 3,
+                        style: TextStyle(
+                          color: context.appColors.text,
                           fontSize: 14.sp,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Comentario (opcional)',
+                          hintStyle: TextStyle(
+                            color: context.appColors.textSecondary,
+                            fontSize: 14.sp,
+                          ),
+                          contentPadding: EdgeInsets.all(14.r),
+                          border: InputBorder.none,
                         ),
                       ),
                     ),

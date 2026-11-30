@@ -166,23 +166,53 @@ void main() {
     (tester) async {
       // ignore: invalid_use_of_visible_for_testing_member
       bloc.emit(
-        DriverTripState(status: DriverTripStatus.completed, activeTrip: _trip()),
+        DriverTripState(
+          status: DriverTripStatus.completed,
+          activeTrip: _trip(),
+        ),
       );
       await tester.pumpWidget(wrap());
       await tester.pump();
 
       final submit = find.text('ENVIAR CALIFICACIÓN');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit, warnIfMissed: false);
+      await tester.tap(submit);
       await tester.pump();
       expect(repo.rateCalls, 0);
 
-      await tester.tap(find.byIcon(Icons.star_outline_rounded).at(3));
+      await tester.tap(find.byIcon(Icons.star_outline_rounded).first);
       await tester.pump();
-      await tester.ensureVisible(submit);
       await tester.tap(submit);
-      await tester.pump();
-      await tester.pump();
+      // AppButton muestra CircularProgressIndicator.adaptive mientras
+      // isRating es true: su animacion indefinida bloquea tester.pump()
+      // de drenar cualquier trabajo async pendiente, incluso en una
+      // llamada fake sin demora real (ver memoria del proyecto sobre
+      // este gotcha, antes solo confirmado con GoogleMap). Se espera la
+      // transicion real con runAsync en su lugar.
+      await tester.runAsync(
+        () => bloc.stream.firstWhere(
+          (state) => state.status == DriverTripStatus.rated,
+        ),
+      );
+
+      expect(repo.rateCalls, 1);
+      expect(repo.calificacion, 1);
+      expect(bloc.state.status, DriverTripStatus.rated);
+    },
+  );
+
+  test(
+    'T37-C3: enviar la calificacion ejecuta la llamada REST y transiciona a rated',
+    () async {
+      bloc.add(
+        const DriverTripRatePassengerEvent(
+          userId: 9,
+          tripId: 42,
+          calificacion: 4,
+        ),
+      );
+      await bloc.stream.firstWhere(
+        (state) => state.status == DriverTripStatus.rated,
+      );
 
       expect(repo.rateCalls, 1);
       expect(repo.calificacion, 4);
