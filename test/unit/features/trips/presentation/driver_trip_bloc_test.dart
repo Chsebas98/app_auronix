@@ -208,6 +208,7 @@ void main() {
     await start();
     expectInvalid();
     expect(repo.startCalls, 1);
+    expect(bloc.state.isTripInProgress, isTrue);
 
     await complete();
     expect(bloc.state.status, DriverTripStatus.completed);
