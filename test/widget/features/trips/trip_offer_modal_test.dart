@@ -77,10 +77,11 @@ void main() {
     await tester.pumpWidget(_card(onAccept: () {}, onReject: () => rejected++));
     await tester.pump();
 
-    double progress() =>
-        tester.widget<CircularProgressIndicator>(
+    double progress() => tester
+        .widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
-        ).value!;
+        )
+        .value!;
 
     expect(progress(), 1);
     await tester.pump(const Duration(milliseconds: 100));
@@ -104,9 +105,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpWidget(card('2'));
     expect(
-      tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator),
-      ).value,
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value,
       1,
     );
     await tester.pump(const Duration(milliseconds: 100));
