@@ -130,6 +130,7 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump();
 
     expect(find.text('COMPLETAR VIAJE'), findsOneWidget);
     expect(find.text('INICIAR VIAJE'), findsNothing);
@@ -141,7 +142,10 @@ void main() {
     final trip = _trip(TripStatus.enCurso);
     await pumpScreen(tester, trip);
     final mapElement = tester.element(find.byKey(mapKey));
-    final markers = map.markers;
+    // BitmapDescriptor no tiene igualdad por valor entre llamadas separadas a
+    // defaultMarkerWithHue, así que comparar el Set<Marker> completo entre
+    // builds da falsos negativos aunque las posiciones sean idénticas.
+    final markerPositions = map.markers.map((m) => m.position).toSet();
     final route = map.polylines.single.points;
 
     // ignore: invalid_use_of_visible_for_testing_member
@@ -161,7 +165,7 @@ void main() {
     expect(bloc.state.activeTrip, same(trip));
     expect(find.text('COMPLETAR VIAJE'), findsOneWidget);
     expect(tester.element(find.byKey(mapKey)), same(mapElement));
-    expect(map.markers, markers);
+    expect(map.markers.map((m) => m.position).toSet(), markerPositions);
     expect(map.polylines.single.points, route);
     expect(find.text('Origen'), findsOneWidget);
     expect(find.text('Destino'), findsOneWidget);
