@@ -23,6 +23,7 @@ final class DriverTripState extends Equatable {
 
   bool get hasSelectedRequest => selectedRequest != null;
   bool get hasDriverPosition => driverLat != null && driverLng != null;
+  bool get isTripInProgress => activeTrip?.estado == TripStatus.enCurso;
 
   DriverTripState copyWith({
     DriverTripStatus? status,

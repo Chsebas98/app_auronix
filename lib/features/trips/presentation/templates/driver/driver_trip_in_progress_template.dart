@@ -190,7 +190,7 @@ class _DriverTripInProgressTemplateState
 
           final isStarting = state.status == DriverTripStatus.starting;
           final isCompleting = state.status == DriverTripStatus.completing;
-          final isInProgress = state.status == DriverTripStatus.inProgress;
+          final isInProgress = state.isTripInProgress;
           final cardBg = context.appColors.mapCardBg;
 
           final bounds = LatLngBounds(

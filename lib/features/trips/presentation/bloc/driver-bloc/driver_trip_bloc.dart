@@ -5,7 +5,9 @@ import 'package:auronix_app/features/trips/data/datasources/socket/driver_trip_s
 import 'package:auronix_app/features/trips/domain/models/interfaces/complete_trip_result.dart';
 import 'package:auronix_app/features/trips/domain/models/interfaces/trip_entity.dart';
 import 'package:auronix_app/features/trips/domain/models/interfaces/trip_socket_events.dart';
+import 'package:auronix_app/features/trips/domain/models/interfaces/trip_status.dart';
 import 'package:auronix_app/features/trips/domain/models/request/trip_request.dart';
+import 'package:auronix_app/features/trips/domain/trip_state_machine.dart';
 import 'package:auronix_app/features/trips/domain/usecases/driver/accept_trip_usecase.dart';
 import 'package:auronix_app/features/trips/domain/usecases/driver/complete_trip_usecase.dart';
 import 'package:auronix_app/features/trips/domain/usecases/driver/get_available_trips_usecase.dart';
@@ -32,6 +34,7 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
 
   StreamSubscription<TripRequestEvent>? _socketSub;
   int _driverId = 0;
+  bool _transitionInFlight = false;
 
   DriverTripBloc({
     required GetAvailableTripsUseCase getAvailableTrips,
@@ -154,40 +157,56 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
     DriverTripAcceptEvent event,
     Emitter<DriverTripState> emit,
   ) async {
+    final activeTrip = state.activeTrip;
+    if (_transitionInFlight ||
+        (activeTrip != null &&
+            activeTrip.id == event.tripId &&
+            !TripStateMachine.canTransition(
+              activeTrip.estado,
+              TripStatus.aceptado,
+            ))) {
+      _emitInvalidTransition(emit);
+      return;
+    }
     debugPrint(
       '[DriverTrip] accept userId=${event.userId} tripId=${event.tripId}',
     );
     emit(state.copyWith(status: DriverTripStatus.accepting));
 
-    final result = await _acceptTrip(
-      userId: event.userId,
-      tripId: event.tripId,
-    );
+    _transitionInFlight = true;
+    try {
+      final result = await _acceptTrip(
+        userId: event.userId,
+        tripId: event.tripId,
+      );
 
-    result.fold(
-      (failure) {
-        debugPrint('[DriverTrip] accept FAILED: ${failure.message}');
-        emit(
-          state.copyWith(
-            status: DriverTripStatus.error,
-            errorMessage: failure.message,
-          ),
-        );
-      },
-      (trip) {
-        debugPrint(
-          '[DriverTrip] accept OK → trip ${trip.id} estado: ${trip.estado.toBackendValue()}',
-        );
-        _positionSender.start(_driverId);
-        emit(
-          state.copyWith(
-            status: DriverTripStatus.accepted,
-            activeTrip: trip,
-            clearSelected: true,
-          ),
-        );
-      },
-    );
+      result.fold(
+        (failure) {
+          debugPrint('[DriverTrip] accept FAILED: ${failure.message}');
+          emit(
+            state.copyWith(
+              status: DriverTripStatus.error,
+              errorMessage: failure.message,
+            ),
+          );
+        },
+        (trip) {
+          debugPrint(
+            '[DriverTrip] accept OK → trip ${trip.id} estado: ${trip.estado.toBackendValue()}',
+          );
+          _positionSender.start(_driverId);
+          emit(
+            state.copyWith(
+              status: DriverTripStatus.accepted,
+              activeTrip: trip,
+              clearSelected: true,
+            ),
+          );
+        },
+      );
+    } finally {
+      _transitionInFlight = false;
+    }
   }
 
   FutureOr<void> _onReject(
@@ -238,52 +257,93 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
     DriverTripStartEvent event,
     Emitter<DriverTripState> emit,
   ) async {
+    final trip = state.activeTrip;
+    if (_transitionInFlight ||
+        trip == null ||
+        trip.id != event.tripId ||
+        state.completedTrip?.id == event.tripId ||
+        !TripStateMachine.canTransition(trip.estado, TripStatus.enCurso)) {
+      _emitInvalidTransition(emit);
+      return;
+    }
     emit(state.copyWith(status: DriverTripStatus.starting));
 
-    final result = await _startTrip(userId: event.userId, tripId: event.tripId);
+    _transitionInFlight = true;
+    try {
+      // El backend aún no expone POST /trips/start para ACEPTADO → EN_CURSO.
+      final result = await _startTrip(
+        userId: event.userId,
+        tripId: event.tripId,
+      );
 
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: DriverTripStatus.error,
-          errorMessage: failure.message,
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            status: DriverTripStatus.error,
+            errorMessage: failure.message,
+          ),
         ),
-      ),
-      (trip) => emit(
-        state.copyWith(status: DriverTripStatus.inProgress, activeTrip: trip),
-      ),
-    );
+        (trip) => emit(
+          state.copyWith(status: DriverTripStatus.inProgress, activeTrip: trip),
+        ),
+      );
+    } finally {
+      _transitionInFlight = false;
+    }
   }
 
   FutureOr<void> _onComplete(
     DriverTripCompleteEvent event,
     Emitter<DriverTripState> emit,
   ) async {
+    final trip = state.activeTrip;
+    if (_transitionInFlight ||
+        trip == null ||
+        trip.id != event.tripId ||
+        state.completedTrip?.id == event.tripId ||
+        !TripStateMachine.canTransition(trip.estado, TripStatus.completado)) {
+      _emitInvalidTransition(emit);
+      return;
+    }
     emit(state.copyWith(status: DriverTripStatus.completing));
 
-    final result = await _completeTrip(
-      userId: event.userId,
-      tripId: event.tripId,
-      distanciaFinalKm: event.distanciaFinalKm,
-      duracionMinutos: event.duracionMinutos,
-    );
+    _transitionInFlight = true;
+    try {
+      final result = await _completeTrip(
+        userId: event.userId,
+        tripId: event.tripId,
+        distanciaFinalKm: event.distanciaFinalKm,
+        duracionMinutos: event.duracionMinutos,
+      );
 
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: DriverTripStatus.error,
-          errorMessage: failure.message,
-        ),
-      ),
-      (result) {
-        _positionSender.stop();
-        emit(
+      result.fold(
+        (failure) => emit(
           state.copyWith(
-            status: DriverTripStatus.completed,
-            completedTrip: result,
+            status: DriverTripStatus.error,
+            errorMessage: failure.message,
           ),
-        );
-      },
+        ),
+        (result) {
+          _positionSender.stop();
+          emit(
+            state.copyWith(
+              status: DriverTripStatus.completed,
+              completedTrip: result,
+            ),
+          );
+        },
+      );
+    } finally {
+      _transitionInFlight = false;
+    }
+  }
+
+  void _emitInvalidTransition(Emitter<DriverTripState> emit) {
+    emit(
+      state.copyWith(
+        status: DriverTripStatus.error,
+        errorMessage: 'Transición de estado inválida',
+      ),
     );
   }
 
