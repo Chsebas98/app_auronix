@@ -18,7 +18,9 @@ class _FakeTripRepository implements TripRepository {
   Failure? failure;
 
   @override
-  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(int userId) async {
+  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(
+    int userId,
+  ) async {
     if (failure != null) return Left(failure!);
     return Right(trips);
   }
@@ -173,10 +175,7 @@ void main() {
       final result = await useCase(7, driverCooperativaId: 1);
 
       expect(result.isLeft(), isTrue);
-      expect(
-        result.fold((f) => f.message, (_) => null),
-        'Sin conexión',
-      );
+      expect(result.fold((f) => f.message, (_) => null), 'Sin conexión');
     },
   );
 }

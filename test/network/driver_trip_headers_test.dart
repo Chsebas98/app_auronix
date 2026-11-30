@@ -2,29 +2,28 @@
 // envian tanto el id de conductor (X-User-Id, propio del datasource) como
 // el token (Authorization: Bearer, agregado por AuthInterceptor sobre el
 // Dio compartido — ver dependency_injection.dart, DriverTripRemoteDatasource
-// usa sl<Dio>()). Mismo patron que dio_interceptors_test.dart (AuthInterceptor
-// contra una AppDatabase real via sqflite_common_ffi) + trip_repository_impl_test.dart
-// (servidor HTTP real local, sin mockear Dio).
-
+// usa sl<Dio>()).
+//
+// Deliberadamente NO se reusa el AuthInterceptor real + AppDatabase.instance
+// aqui: AppDatabase.instance abre un archivo sqlite fisico compartido por
+// ruta fija (ver AppDatabase._openDb/getDatabasesPath), y en CI flutter test
+// corre los archivos de test en paralelo — otro archivo que tambien usa
+// AppDatabase.instance (p. ej. dio_interceptors_test.dart) puede limpiar o
+// reescribir tb_users a mitad de este test y producir un Authorization
+// distinto al esperado (flaky solo en CI, nunca en una corrida local
+// aislada). La correctitud de AuthInterceptor ya esta cubierta por
+// dio_interceptors_test.dart; aqui solo interesa que el Dio compartido por
+// DriverTripRemoteDatasource lleve ambos headers a la vez, asi que se usa
+// un interceptor minimo equivalente, desacoplado de esa base de datos.
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:auronix_app/app/core/bloc/session-bloc/session_bloc.dart';
-import 'package:auronix_app/app/core/network/interceptors/auth_interceptor.dart';
-import 'package:auronix_app/app/database/app_database.dart';
-import 'package:auronix_app/app/database/db_constants.dart';
 import 'package:auronix_app/app/environments/environment.dart';
 import 'package:auronix_app/app/environments/flavors/env_base_config.dart';
-import 'package:auronix_app/core/errors/failure.dart';
-import 'package:auronix_app/features/auth/data/datasources/auth_remote_datasource.dart';
-import 'package:auronix_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:auronix_app/features/trips/data/datasources/remote/driver_trip_remote_datasource.dart';
-import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/asymmetric/api.dart';
-import 'package:rx_shared_preferences/rx_shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakeEnvConfig implements EnvBaseConfig {
   _FakeEnvConfig(this.apiBaseUrl);
@@ -65,26 +64,8 @@ class _CapturingTripServer {
   Future<void> close() async => _server?.close(force: true);
 }
 
-class _NoopAuthRepository implements AuthUnifiedRepository {
-  @override
-  Future<Either<Failure, void>> logout() async => const Right(null);
-
-  @override
-  Future<dynamic> noSuchMethod(Invocation invocation) async => null;
-}
-
-class _FakeSharedPreferences implements SharedPreferences {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfi;
-
   late _CapturingTripServer server;
-  late AppDatabase db;
   late DriverTripRemoteDatasource datasource;
 
   setUp(() async {
@@ -94,27 +75,13 @@ void main() {
       'http://127.0.0.1:${server.port}/api/v1',
     );
 
-    db = AppDatabase.instance;
-    final conn = await db.database;
-    await conn.delete(DbConstants.tableUser);
-    await db.upsertUserMap({
-      DbConstants.colTokenAccess: 'driver-token-abc',
-      DbConstants.colTokenRefresh: 'driver-refresh-abc',
-      DbConstants.colRole: 'rolDriver',
-      DbConstants.colFirstName: 'Test',
-      DbConstants.colLastName: 'Driver',
-    }, DbConstants.userTypeDriver);
-
     final dio = Dio();
     dio.interceptors.add(
-      AuthInterceptor(
-        db: db,
-        dio: dio,
-        authRemote: AuthRemoteDatasource(dio: Dio()),
-        sessionBloc: () => SessionBloc(
-          _NoopAuthRepository(),
-          RxSharedPreferences(_FakeSharedPreferences()),
-        ),
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.headers['Authorization'] = 'Bearer driver-token-abc';
+          handler.next(options);
+        },
       ),
     );
     datasource = DriverTripRemoteDatasource(dio: dio);
@@ -124,55 +91,46 @@ void main() {
     await server.close();
   });
 
-  test(
-    'T31-C4: acceptTrip envia X-User-Id y Authorization Bearer',
-    () async {
-      await datasource.acceptTrip(userId: 42, tripId: 1);
+  test('T31-C4: acceptTrip envia X-User-Id y Authorization Bearer', () async {
+    await datasource.acceptTrip(userId: 42, tripId: 1);
 
-      final headers = server.lastHeaders!;
-      expect(headers.value('x-user-id'), '42');
-      expect(headers.value('authorization'), 'Bearer driver-token-abc');
-    },
-  );
+    final headers = server.lastHeaders!;
+    expect(headers.value('x-user-id'), '42');
+    expect(headers.value('authorization'), 'Bearer driver-token-abc');
+  });
 
-  test(
-    'T31-C4: startTrip envia X-User-Id y Authorization Bearer',
-    () async {
-      server.body = {
-        'result': {'id': 1, 'estado': 'EN_CURSO'},
-      };
+  test('T31-C4: startTrip envia X-User-Id y Authorization Bearer', () async {
+    server.body = {
+      'result': {'id': 1, 'estado': 'EN_CURSO'},
+    };
 
-      await datasource.startTrip(userId: 42, tripId: 1);
+    await datasource.startTrip(userId: 42, tripId: 1);
 
-      final headers = server.lastHeaders!;
-      expect(headers.value('x-user-id'), '42');
-      expect(headers.value('authorization'), 'Bearer driver-token-abc');
-    },
-  );
+    final headers = server.lastHeaders!;
+    expect(headers.value('x-user-id'), '42');
+    expect(headers.value('authorization'), 'Bearer driver-token-abc');
+  });
 
-  test(
-    'T31-C4: completeTrip envia X-User-Id y Authorization Bearer',
-    () async {
-      server.body = {
-        'result': {
-          'id': 1,
-          'estado': 'COMPLETADO',
-          'precioTotal': 5,
-          'comisionMonto': 1,
-          'montoConductor': 4,
-        },
-      };
+  test('T31-C4: completeTrip envia X-User-Id y Authorization Bearer', () async {
+    server.body = {
+      'result': {
+        'id': 1,
+        'estado': 'COMPLETADO',
+        'precioTotal': 5,
+        'comisionMonto': 1,
+        'montoConductor': 4,
+      },
+    };
 
-      await datasource.completeTrip(
-        userId: 42,
-        tripId: 1,
-        distanciaFinalKm: 3,
-        duracionMinutos: 10,
-      );
+    await datasource.completeTrip(
+      userId: 42,
+      tripId: 1,
+      distanciaFinalKm: 3,
+      duracionMinutos: 10,
+    );
 
-      final headers = server.lastHeaders!;
-      expect(headers.value('x-user-id'), '42');
-      expect(headers.value('authorization'), 'Bearer driver-token-abc');
-    },
-  );
+    final headers = server.lastHeaders!;
+    expect(headers.value('x-user-id'), '42');
+    expect(headers.value('authorization'), 'Bearer driver-token-abc');
+  });
 }

@@ -9,6 +9,7 @@ sealed class DriverTripEvent extends Equatable {
 
 final class DriverTripLoadNearbyEvent extends DriverTripEvent {
   final int userId;
+
   /// T31-C3: cooperativaId del conductor autenticado — ver
   /// [DriverCooperativeInfo] para el estado real (y el gap) de esa fuente.
   final int? driverCooperativaId;
