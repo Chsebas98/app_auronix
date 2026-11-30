@@ -35,10 +35,10 @@ class _DriverHomeHeroState extends State<DriverHomeHero> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ClientHomeHeroContent(
-          firstName: firstName,
-          address: state.currentAddress,
-          isLoadingAddress: state.isLoadingAddress,
-          onRefreshLocation: () =>
+              firstName: firstName,
+              address: state.currentAddress,
+              isLoadingAddress: state.isLoadingAddress,
+              onRefreshLocation: () =>
                   context.read<HomeDriverBloc>().add(GetCurrentLocationEvent()),
             ),
             DriverAvailabilitySwitch(

@@ -23,8 +23,5 @@ class DriverCooperativeInfo {
   });
 
   factory DriverCooperativeInfo.placeholder() =>
-      const DriverCooperativeInfo(
-        cooperativaId: 1,
-        nombre: 'Cooperativa Demo',
-      );
+      const DriverCooperativeInfo(cooperativaId: 1, nombre: 'Cooperativa Demo');
 }
