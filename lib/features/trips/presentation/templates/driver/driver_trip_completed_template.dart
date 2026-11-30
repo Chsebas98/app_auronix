@@ -111,7 +111,12 @@ class DriverTripCompletedTemplate extends StatelessWidget {
                     label: 'VOLVER AL INICIO',
                     variant: AppButtonVariant.filled,
                     expand: true,
-                    onPressed: () => context.go(ConductorRoutesPath.startTrips),
+                    onPressed: () {
+                      context.read<DriverTripBloc>().add(
+                        const DriverTripResetEvent(),
+                      );
+                      context.go(ConductorRoutesPath.startTrips);
+                    },
                   ),
                   16.verticalSpace,
                 ],

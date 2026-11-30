@@ -125,3 +125,10 @@ final class DriverTripRatePassengerEvent extends DriverTripEvent {
   @override
   List<Object?> get props => [userId, tripId, calificacion, comentario];
 }
+
+final class DriverTripResetEvent extends DriverTripEvent {
+  const DriverTripResetEvent();
+
+  @override
+  List<Object?> get props => [];
+}
