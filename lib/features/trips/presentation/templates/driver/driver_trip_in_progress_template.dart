@@ -11,6 +11,7 @@ import 'package:auronix_app/core/utils/helpers/jwt_helpers.dart';
 import 'package:auronix_app/features/trips/presentation/bloc/driver-bloc/driver_trip_bloc.dart';
 import 'package:auronix_app/shared/atoms/buttons/app_button.dart';
 import 'package:auronix_app/shared/atoms/text/app_text.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -28,7 +29,10 @@ const _darkMapStyle = '''[
 ]''';
 
 class DriverTripInProgressTemplate extends StatefulWidget {
-  const DriverTripInProgressTemplate({super.key});
+  const DriverTripInProgressTemplate({super.key, this.mapBuilder});
+
+  @visibleForTesting
+  final Widget Function(GoogleMap map)? mapBuilder;
 
   @override
   State<DriverTripInProgressTemplate> createState() =>
@@ -172,12 +176,35 @@ class _DriverTripInProgressTemplateState
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<DriverTripBloc, DriverTripState>(
-      listenWhen: (prev, curr) =>
-          curr.status == DriverTripStatus.completed &&
-          prev.status != DriverTripStatus.completed,
-      listener: (context, state) =>
-          context.pushReplacement(ConductorRoutesPath.rateTrip),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<DriverTripBloc, DriverTripState>(
+          listenWhen: (prev, curr) =>
+              curr.status == DriverTripStatus.completed &&
+              prev.status != DriverTripStatus.completed,
+          listener: (context, state) =>
+              context.pushReplacement(ConductorRoutesPath.rateTrip),
+        ),
+        BlocListener<DriverTripBloc, DriverTripState>(
+          listenWhen: (prev, curr) =>
+              curr.status == DriverTripStatus.error &&
+              (prev.status != DriverTripStatus.error ||
+                  prev.errorMessage != curr.errorMessage),
+          listener: (context, state) {
+            final messenger = ScaffoldMessenger.of(context);
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '${state.errorMessage ?? 'Ha ocurrido un error'}. '
+                    'Verifica tu conexión e inténtalo de nuevo.',
+                  ),
+                ),
+              );
+          },
+        ),
+      ],
       child: BlocBuilder<DriverTripBloc, DriverTripState>(
         builder: (context, state) {
           final trip = state.activeTrip;
@@ -212,62 +239,59 @@ class _DriverTripInProgressTemplateState
             ),
           );
 
+          final map = GoogleMap(
+            initialCameraPosition: CameraPosition(target: origin, zoom: 13.5),
+            style: context.isDark ? _darkMapStyle : null,
+            onMapCreated: (controller) {
+              if (!_mapCompleter.isCompleted) {
+                _mapCompleter.complete(controller);
+              }
+              Future.delayed(const Duration(milliseconds: 300), () {
+                controller.animateCamera(
+                  CameraUpdate.newLatLngBounds(bounds, 80),
+                );
+              });
+            },
+            markers: {
+              Marker(
+                markerId: const MarkerId('origin'),
+                position: origin,
+                icon: BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueAzure,
+                ),
+              ),
+              Marker(
+                markerId: const MarkerId('destination'),
+                position: destination,
+                icon: BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueRed,
+                ),
+              ),
+            },
+            polylines: {
+              Polyline(
+                polylineId: const PolylineId('route'),
+                points: _routePoints.isNotEmpty
+                    ? _routePoints
+                    : [origin, destination],
+                width: 4,
+                color: AppColors.fifth,
+              ),
+            },
+            myLocationEnabled: true,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            mapToolbarEnabled: false,
+            compassEnabled: false,
+          );
+
           return Scaffold(
             body: Stack(
               children: [
                 // RepaintBoundary: aísla el AndroidView del mapa para que
                 // las animaciones de diálogos encima (DialogCubit) no
                 // disparen su frame callback de offset a mitad de layout.
-                RepaintBoundary(
-                  child: GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: origin,
-                      zoom: 13.5,
-                    ),
-                    style: context.isDark ? _darkMapStyle : null,
-                    onMapCreated: (controller) {
-                      if (!_mapCompleter.isCompleted) {
-                        _mapCompleter.complete(controller);
-                      }
-                      Future.delayed(const Duration(milliseconds: 300), () {
-                        controller.animateCamera(
-                          CameraUpdate.newLatLngBounds(bounds, 80),
-                        );
-                      });
-                    },
-                    markers: {
-                      Marker(
-                        markerId: const MarkerId('origin'),
-                        position: origin,
-                        icon: BitmapDescriptor.defaultMarkerWithHue(
-                          BitmapDescriptor.hueAzure,
-                        ),
-                      ),
-                      Marker(
-                        markerId: const MarkerId('destination'),
-                        position: destination,
-                        icon: BitmapDescriptor.defaultMarkerWithHue(
-                          BitmapDescriptor.hueRed,
-                        ),
-                      ),
-                    },
-                    polylines: {
-                      Polyline(
-                        polylineId: const PolylineId('route'),
-                        points: _routePoints.isNotEmpty
-                            ? _routePoints
-                            : [origin, destination],
-                        width: 4,
-                        color: AppColors.fifth,
-                      ),
-                    },
-                    myLocationEnabled: true,
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    mapToolbarEnabled: false,
-                    compassEnabled: false,
-                  ),
-                ),
+                RepaintBoundary(child: widget.mapBuilder?.call(map) ?? map),
 
                 Positioned(
                   top: 0,
