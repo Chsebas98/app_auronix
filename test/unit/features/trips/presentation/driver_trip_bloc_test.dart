@@ -26,8 +26,9 @@ class _FakeTripRepository implements TripRepository {
   Completer<Either<Failure, TripEntity>>? pendingStart;
 
   @override
-  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(int userId) async =>
-      Right([_trip(TripStatus.solicitado)]);
+  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(
+    int userId,
+  ) async => Right([_trip(TripStatus.solicitado)]);
 
   @override
   Future<Either<Failure, TripEntity>> acceptTrip({
@@ -196,26 +197,29 @@ void main() {
     },
   );
 
-  test('T33-C3: permite el flujo válido y rechaza acciones repetidas', () async {
-    await accept();
-    expect(bloc.state.status, DriverTripStatus.accepted);
-    await accept();
-    expectInvalid();
-    expect(repo.acceptCalls, 1);
+  test(
+    'T33-C3: permite el flujo válido y rechaza acciones repetidas',
+    () async {
+      await accept();
+      expect(bloc.state.status, DriverTripStatus.accepted);
+      await accept();
+      expectInvalid();
+      expect(repo.acceptCalls, 1);
 
-    await start();
-    expect(bloc.state.status, DriverTripStatus.inProgress);
-    await start();
-    expectInvalid();
-    expect(repo.startCalls, 1);
-    expect(bloc.state.isTripInProgress, isTrue);
+      await start();
+      expect(bloc.state.status, DriverTripStatus.inProgress);
+      await start();
+      expectInvalid();
+      expect(repo.startCalls, 1);
+      expect(bloc.state.isTripInProgress, isTrue);
 
-    await complete();
-    expect(bloc.state.status, DriverTripStatus.completed);
-    await complete();
-    expectInvalid();
-    expect(repo.completeCalls, 1);
-  });
+      await complete();
+      expect(bloc.state.status, DriverTripStatus.completed);
+      await complete();
+      expectInvalid();
+      expect(repo.completeCalls, 1);
+    },
+  );
 
   test(
     'T33-C3: bloquea doble tap mientras la transición está pendiente',

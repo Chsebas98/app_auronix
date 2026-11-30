@@ -271,7 +271,10 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
     _transitionInFlight = true;
     try {
       // El backend aún no expone POST /trips/start para ACEPTADO → EN_CURSO.
-      final result = await _startTrip(userId: event.userId, tripId: event.tripId);
+      final result = await _startTrip(
+        userId: event.userId,
+        tripId: event.tripId,
+      );
 
       result.fold(
         (failure) => emit(
