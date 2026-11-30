@@ -7,7 +7,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class DriverTripTemplate extends StatelessWidget {
-  const DriverTripTemplate({super.key});
+  const DriverTripTemplate({super.key, this.nearbyMap});
+
+  @visibleForTesting
+  final Widget? nearbyMap;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +28,11 @@ class DriverTripTemplate extends StatelessWidget {
               curr.status == DriverTripStatus.error &&
               prev.status != DriverTripStatus.error,
           listener: (context, state) {
+            if (ModalRoute.of(context)?.isCurrent == false ||
+                ModalRoute.of(Navigator.of(context).context)?.isCurrent ==
+                    false) {
+              return;
+            }
             context.read<DialogCubit>().hideAll();
             context.read<DialogCubit>().showMessage(
               title: 'Error',
@@ -33,7 +41,7 @@ class DriverTripTemplate extends StatelessWidget {
           },
         ),
       ],
-      child: const Scaffold(body: DriverNearbyMap()),
+      child: Scaffold(body: nearbyMap ?? const DriverNearbyMap()),
     );
   }
 }
