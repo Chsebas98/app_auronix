@@ -1,4 +1,4 @@
-/// Cooperativa del conductor autenticado (T31-C3).
+/// Cooperativa del conductor autenticado (T31-C3, T34-C4: nombre).
 ///
 /// GAP DE BACKEND (misma categoria que [VehicleInfo], ver memoria del
 /// proyecto): no existe ningun contrato que expone la cooperativaId del
@@ -15,9 +15,13 @@
 /// valor real de la sesion/perfil del conductor.
 class DriverCooperativeInfo {
   final int cooperativaId;
+  final String nombre;
 
-  const DriverCooperativeInfo({required this.cooperativaId});
+  const DriverCooperativeInfo({
+    required this.cooperativaId,
+    required this.nombre,
+  });
 
   factory DriverCooperativeInfo.placeholder() =>
-      const DriverCooperativeInfo(cooperativaId: 1);
+      const DriverCooperativeInfo(cooperativaId: 1, nombre: 'Cooperativa Demo');
 }
