@@ -168,15 +168,22 @@ class WebSocketManager {
   /// Envía la posición actual del conductor (`/app/driver.location.update`).
   /// El backend resuelve el viaje activo a partir del JWT, no hace falta
   /// indicar tripId ni driverId aquí.
+  /// `heading` (grados) es opcional; el backend actual lo ignora y aún no lo
+  /// retransmite a los pasajeros (gap de backend, fuera de este repo).
   void sendDriverLocation({
     required double latitude,
     required double longitude,
+    double? heading,
   }) {
     final client = _client;
     if (client == null || !client.connected) return;
     client.send(
       destination: '/app/driver.location.update',
-      body: jsonEncode({'latitud': latitude, 'longitud': longitude}),
+      body: jsonEncode({
+        'latitud': latitude,
+        'longitud': longitude,
+        if (heading != null) 'heading': heading,
+      }),
     );
   }
 
