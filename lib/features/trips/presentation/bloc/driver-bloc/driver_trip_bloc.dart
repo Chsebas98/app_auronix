@@ -89,7 +89,10 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
       debugPrint('[DriverTrip] GPS error: $e');
     }
 
-    final result = await _getAvailableTrips(event.userId);
+    final result = await _getAvailableTrips(
+      event.userId,
+      driverCooperativaId: event.driverCooperativaId,
+    );
 
     result.fold(
       (failure) => emit(

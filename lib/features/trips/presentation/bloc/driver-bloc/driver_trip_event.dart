@@ -9,10 +9,16 @@ sealed class DriverTripEvent extends Equatable {
 
 final class DriverTripLoadNearbyEvent extends DriverTripEvent {
   final int userId;
-  const DriverTripLoadNearbyEvent({required this.userId});
+  /// T31-C3: cooperativaId del conductor autenticado — ver
+  /// [DriverCooperativeInfo] para el estado real (y el gap) de esa fuente.
+  final int? driverCooperativaId;
+  const DriverTripLoadNearbyEvent({
+    required this.userId,
+    this.driverCooperativaId,
+  });
 
   @override
-  List<Object?> get props => [userId];
+  List<Object?> get props => [userId, driverCooperativaId];
 }
 
 final class DriverTripConnectSocketEvent extends DriverTripEvent {
