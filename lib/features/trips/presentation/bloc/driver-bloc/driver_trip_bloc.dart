@@ -64,6 +64,7 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
     on<DriverTripStartEvent>(_onStart);
     on<DriverTripCompleteEvent>(_onComplete);
     on<DriverTripRatePassengerEvent>(_onRatePassenger);
+    on<DriverTripResetEvent>(_onReset);
   }
 
   FutureOr<void> _onLoadNearby(
@@ -345,6 +346,13 @@ class DriverTripBloc extends Bloc<DriverTripEvent, DriverTripState> {
         errorMessage: 'Transición de estado inválida',
       ),
     );
+  }
+
+  FutureOr<void> _onReset(
+    DriverTripResetEvent event,
+    Emitter<DriverTripState> emit,
+  ) {
+    emit(const DriverTripState());
   }
 
   FutureOr<void> _onRatePassenger(
