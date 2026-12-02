@@ -46,7 +46,9 @@ class _FakeTripRepository implements TripRepository {
   final ratings = <({int userId, int tripId, int rating, String? comment})>[];
 
   @override
-  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(int userId) async {
+  Future<Either<Failure, List<TripEntity>>> getAvailableTrips(
+    int userId,
+  ) async {
     availableCalls.add(userId);
     return Right([
       _trip(1, 1, TripStatus.solicitado),
