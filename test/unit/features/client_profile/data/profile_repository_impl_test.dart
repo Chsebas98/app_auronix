@@ -83,10 +83,48 @@ class _SecureStorage implements SecureStorageService {
 
 class _Database implements AppDatabase {
   String? token;
+  String email = 'other@example.test';
 
   @override
   Future<Map<String, Object?>?> getActiveUserMap() async =>
-      token == null ? null : {DbConstants.colTokenAccess: token};
+      token == null ? null : {
+        DbConstants.colTokenAccess: token,
+        DbConstants.colTokenRefresh: 'legacy-refresh',
+        DbConstants.colUserType: DbConstants.userTypeClient,
+        DbConstants.colEmail: email,
+        DbConstants.colRole: 'rolUser',
+      };
+
+  @override
+  Future<void> updateTokens({
+    required String tokenAccess,
+    required String tokenRefresh,
+    required String userType,
+  }) async {
+    token = tokenAccess;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Remote implements AuthRemoteDatasource {
+  _Remote(this.adapter);
+  final _Adapter adapter;
+  int refreshes = 0;
+
+  @override
+  Future<Map<String, dynamic>> refreshClientToken(String refreshToken) async {
+    refreshes++;
+    adapter.status = 200;
+    return {
+      'response': true,
+      'result': {
+        'token_access': 'refreshed-session',
+        'token_refresh': 'refreshed-refresh',
+      },
+    };
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -103,7 +141,7 @@ class _Session implements SessionBloc {
       secondName: null,
       lastName: '',
       secondlastName: null,
-      email: '',
+      email: 'user@example.test',
     ),
   );
   final events = <SessionEvent>[];
@@ -126,6 +164,7 @@ void main() {
   late _SecureStorage storage;
   late _Database db;
   late _Session session;
+  late _Remote remote;
 
   setUp(() {
     previousConfig = Environment().config;
@@ -135,11 +174,12 @@ void main() {
     storage = _SecureStorage();
     db = _Database();
     session = _Session();
+    remote = _Remote(adapter);
     dio.interceptors.add(
       AuthInterceptor(
         db: db,
         dio: dio,
-        authRemote: AuthRemoteDatasource(dio: dio),
+        authRemote: remote,
         sessionBloc: () => session,
         secureStorage: storage,
       ),
@@ -195,10 +235,17 @@ void main() {
     expect((await repository.getProfile()).isLeft(), isTrue);
     expect(adapter.requests, isEmpty);
     db.token = 'other-session';
+    db.email = 'user@example.test';
     expect((await repository.getProfile()).isRight(), isTrue);
     expect(
       adapter.requests.single.headers['Authorization'],
       ['Bearer', 'other-session'].join(' '),
+    );
+    db.token = 'refreshed-session';
+    expect((await repository.getProfile()).isRight(), isTrue);
+    expect(
+      adapter.requests.last.headers['Authorization'],
+      ['Bearer', 'refreshed-session'].join(' '),
     );
   });
 
@@ -217,6 +264,22 @@ void main() {
     } finally {
       debugPrint = oldPrint;
     }
+  });
+
+  test('T40-C5: refresca la sesión legacy activa ante un 401', () async {
+    session.current = SessionAuthenticated(
+      dataUser: (session.current as SessionAuthenticated).dataUser.copyWith(
+        tokenAccess: 'legacy-session',
+      ),
+    );
+    db.token = 'legacy-session';
+    db.email = 'user@example.test';
+    adapter.status = 401;
+    expect((await repository.getProfile()).isRight(), isTrue);
+    expect(remote.refreshes, 1);
+    expect(db.token, 'refreshed-session');
+    expect(adapter.requests, hasLength(2));
+    expect(session.events, isEmpty);
   });
 
   test('T40-C5: un 401 seguro no refresca con la sesión legacy', () async {

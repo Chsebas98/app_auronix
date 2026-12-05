@@ -14,6 +14,8 @@ class AuthInterceptor extends Interceptor {
   final AuthRemoteDatasource _authRemote;
   final Dio _dio;
   final SecureStorageService? _secureStorage;
+  static const _privateSession = 'privateSession';
+  static const _secureSession = 'secureSession';
   // Closure, no la instancia directa: SessionBloc se registra en GetIt
   // DESPUES de que este interceptor se construye (ver dependency_injection.dart).
   final SessionBloc Function() _sessionBloc;
@@ -53,6 +55,13 @@ class AuthInterceptor extends Interceptor {
           DioException(requestOptions: options, type: DioExceptionType.unknown),
         );
       }
+      final previousSession = options.extra[_privateSession];
+      if (previousSession != null && !identical(previousSession, session)) {
+        return handler.reject(
+          DioException(requestOptions: options, type: DioExceptionType.unknown),
+        );
+      }
+      options.extra[_privateSession] = session;
       final result = await _secureStorage.getAccessToken();
       if (result.isLeft()) {
         return handler.reject(
@@ -60,15 +69,24 @@ class AuthInterceptor extends Interceptor {
         );
       }
       final token = result.fold((_) => null, (value) => value);
+      if (!identical(_sessionBloc().state, session)) {
+        return handler.reject(
+          DioException(requestOptions: options, type: DioExceptionType.unknown),
+        );
+      }
       if (token != null && token == session.dataUser.tokenAccess) {
         options.headers['Authorization'] = ['Bearer', token].join(' ');
+        options.extra[_secureSession] = true;
         return handler.next(options);
       }
       final activeUser = await _db.getActiveUserMap();
       final legacyToken = activeUser?[DbConstants.colTokenAccess] as String?;
       if (legacyToken != null &&
           legacyToken.isNotEmpty &&
-          legacyToken == session.dataUser.tokenAccess) {
+          session.dataUser.email.isNotEmpty &&
+          activeUser?[DbConstants.colEmail] == session.dataUser.email &&
+          activeUser?[DbConstants.colRole] == session.dataUser.role.name &&
+          identical(_sessionBloc().state, session)) {
         options.headers['Authorization'] = ['Bearer', legacyToken].join(' ');
         return handler.next(options);
       }
@@ -96,7 +114,12 @@ class AuthInterceptor extends Interceptor {
   ) async {
     if (err.response?.statusCode != 401) return handler.next(err);
 
-    if (err.requestOptions.extra[RequestExtras.privateUserData] == true) {
+    final requestSession = err.requestOptions.extra[_privateSession];
+    if (requestSession != null &&
+        !identical(_sessionBloc().state, requestSession)) {
+      return handler.next(err);
+    }
+    if (err.requestOptions.extra[_secureSession] == true) {
       _sessionBloc().add(const LoggoutUserEvent());
       return handler.next(err);
     }
@@ -136,7 +159,10 @@ class AuthInterceptor extends Interceptor {
         // T6-C5: notificar al bus de eventos de sesión en vez de limpiar la
         // DB aqui directo — SessionBloc.logout() ya limpia cliente/conductor
         // y emite SessionUnauthenticated (el router ya redirige con eso).
-        _sessionBloc().add(const LoggoutUserEvent());
+        if (requestSession == null ||
+            identical(_sessionBloc().state, requestSession)) {
+          _sessionBloc().add(const LoggoutUserEvent());
+        }
         return handler.next(err);
       }
 
@@ -148,7 +174,10 @@ class AuthInterceptor extends Interceptor {
       if (!response['response']) {
         debugPrint('Refresh falló: ${response['message']}');
         _resolveQueue(null);
-        _sessionBloc().add(const LoggoutUserEvent());
+        if (requestSession == null ||
+            identical(_sessionBloc().state, requestSession)) {
+          _sessionBloc().add(const LoggoutUserEvent());
+        }
         return handler.next(err);
       }
 
@@ -156,6 +185,11 @@ class AuthInterceptor extends Interceptor {
       final newAccessToken = result['token_access'] as String;
       final newRefreshToken = result['token_refresh'] as String;
 
+      if (requestSession != null &&
+          !identical(_sessionBloc().state, requestSession)) {
+        _resolveQueue(null);
+        return handler.next(err);
+      }
       await _db.updateTokens(
         tokenAccess: newAccessToken,
         tokenRefresh: newRefreshToken,
@@ -177,7 +211,10 @@ class AuthInterceptor extends Interceptor {
     } catch (e) {
       debugPrint('Error en refresh: $e');
       _resolveQueue(null);
-      _sessionBloc().add(const LoggoutUserEvent());
+      if (requestSession == null ||
+          identical(_sessionBloc().state, requestSession)) {
+        _sessionBloc().add(const LoggoutUserEvent());
+      }
       return handler.next(err);
     } finally {
       _isRefreshing = false;
