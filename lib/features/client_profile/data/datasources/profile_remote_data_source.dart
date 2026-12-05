@@ -1,5 +1,4 @@
 import 'package:auronix_app/app/network/api_v1_url.dart';
-import 'package:auronix_app/app/core/network/types/request_extras.dart';
 import 'package:auronix_app/features/auth/domain/models/user_role.dart';
 import 'package:auronix_app/features/client_profile/domain/entities/user_profile.dart';
 import 'package:dio/dio.dart';
@@ -12,10 +11,7 @@ class ProfileRemoteDataSource {
 
   Future<UserProfile> getProfile() async {
     // Pendiente en micro-auronix: GET /users/me.
-    final response = await _dio.get(
-      '$_baseUrl/users/me',
-      options: Options(extra: {RequestExtras.privateUserData: true}),
-    );
+    final response = await _dio.get('$_baseUrl/users/me');
     return _profile(response.data);
   }
 
@@ -23,7 +19,6 @@ class ProfileRemoteDataSource {
     // Pendiente en micro-auronix: PUT /users/me.
     final response = await _dio.put(
       '$_baseUrl/users/me',
-      options: Options(extra: {RequestExtras.privateUserData: true}),
       data: {
         'nombre': profile.nombre,
         'telefono': profile.telefono,

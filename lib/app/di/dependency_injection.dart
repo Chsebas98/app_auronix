@@ -147,7 +147,6 @@ Future<void> initDependencies() async {
       dio: dioBasic,
       authRemote: authRemote,
       sessionBloc: () => sl<SessionBloc>(),
-      secureStorage: sl<SecureStorageService>(),
     ),
   );
   dioBasic.interceptors.add(IdempotencyInterceptor());

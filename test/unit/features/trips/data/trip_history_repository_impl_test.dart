@@ -3,11 +3,13 @@ import 'dart:typed_data';
 
 import 'package:auronix_app/app/environments/environment.dart';
 import 'package:auronix_app/app/environments/flavors/env_base_config.dart';
+import 'package:auronix_app/app/network/interceptors/logging_interceptor.dart';
 import 'package:auronix_app/core/core.dart';
 import 'package:auronix_app/features/trips/data/datasources/trip_history_remote_data_source.dart';
 import 'package:auronix_app/features/trips/data/repositories/trip_history_repository_impl.dart';
 import 'package:auronix_app/features/trips/domain/models/interfaces/trip_status.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/asymmetric/api.dart';
 
@@ -121,6 +123,32 @@ void main() {
     adapter.body = {'content': [], 'page': 0, 'totalPages': 0};
     expect((await repository.getHistory(page: 0, size: 10)).isRight(), isTrue);
     expect(adapter.requests.single.uri.path, '/api/v1/trips/history');
+  });
+
+  test('T40-C3: no registra datos del historial ni del detalle', () async {
+    final lines = <String>[];
+    final oldPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    dio.interceptors.add(LoggingInterceptor());
+    try {
+      adapter.body = {
+        'content': [_trip()],
+        'page': 0,
+        'totalPages': 1,
+      };
+      await repository.getHistory(page: 0, size: 10);
+      adapter.body = _trip();
+      await repository.getTripDetail(21);
+      adapter.status = 403;
+      await repository.getTripDetail(21);
+      expect(lines, isNotEmpty);
+      expect(lines.join('\n'), isNot(contains('Origen')));
+      expect(lines.join('\n'), isNot(contains('Destino')));
+    } finally {
+      debugPrint = oldPrint;
+    }
   });
 
   test('T40-C3: detalle real sin desglose no inventa datos financieros', () async {

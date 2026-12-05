@@ -9,7 +9,6 @@ class RequestExtras {
   static const String cacheKey = 'cacheKey';
   static const String retryCount = 'retryCount';
   static const String retryDelays = 'retryDelays';
-  static const String privateUserData = 'privateUserData';
 
   /// Crear extras para request sin cache ni retry (default)
   static Map<String, dynamic> none() => {};

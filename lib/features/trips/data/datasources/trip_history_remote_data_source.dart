@@ -1,5 +1,4 @@
 import 'package:auronix_app/app/network/api_v1_url.dart';
-import 'package:auronix_app/app/core/network/types/request_extras.dart';
 import 'package:auronix_app/features/trips/domain/entities/paginated_trips.dart';
 import 'package:auronix_app/features/trips/domain/entities/trip_detail.dart';
 import 'package:auronix_app/features/trips/domain/entities/trip_summary.dart';
@@ -20,7 +19,6 @@ class TripHistoryRemoteDataSource {
     final response = await _dio.get(
       '$_baseUrl/trips/history',
       queryParameters: {'page': page, 'size': size},
-      options: Options(extra: {RequestExtras.privateUserData: true}),
     );
     final json = response.data as Map<String, dynamic>;
     final data = (json['result'] ?? json) as Map<String, dynamic>;
@@ -34,10 +32,7 @@ class TripHistoryRemoteDataSource {
   }
 
   Future<TripDetail> getTripDetail(int tripId) async {
-    final response = await _dio.get(
-      '$_baseUrl/trips/$tripId',
-      options: Options(extra: {RequestExtras.privateUserData: true}),
-    );
+    final response = await _dio.get('$_baseUrl/trips/$tripId');
     final json = response.data as Map<String, dynamic>;
     final data = (json['result'] ?? json) as Map<String, dynamic>;
     final summary = _summary(data);

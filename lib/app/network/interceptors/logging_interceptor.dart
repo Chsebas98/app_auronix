@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:auronix_app/app/core/network/types/request_extras.dart';
 
 /// Interceptor de logs que enmascara headers de autorización y campos
 /// sensibles (contraseñas, tokens) antes de imprimir cualquier request,
@@ -62,7 +61,8 @@ class LoggingInterceptor extends Interceptor {
   }
 
   static dynamic _body(RequestOptions options, dynamic data) =>
-      options.extra[RequestExtras.privateUserData] == true
+      RegExp(r'/api/v1/(users/me|trips/(history|[0-9]+))/?$')
+          .hasMatch(options.uri.path)
       ? _mask
       : _sanitizeBody(data);
 
