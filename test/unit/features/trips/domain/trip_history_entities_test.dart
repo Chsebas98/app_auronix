@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 class _TripHistoryRepository implements TripHistoryRepository {
   @override
   Future<Either<Failure, PaginatedTrips>> getHistory({
-    required int userId,
     required int page,
     required int size,
   }) async =>
@@ -83,7 +82,7 @@ void main() {
         );
 
         expect(detail, isA<TripSummary>());
-        expect(detail.montoBase - detail.descuento, detail.precioTotal);
+        expect(detail.montoBase! - detail.descuento!, detail.precioTotal);
         expect(detail.metodoPago, 'tarjeta');
         expect(detail.calificacionComentario, 'Buen servicio');
       },
@@ -109,7 +108,7 @@ void main() {
     () async {
       final repository = _TripHistoryRepository();
 
-      final history = await repository.getHistory(userId: 7, page: 0, size: 10);
+      final history = await repository.getHistory(page: 0, size: 10);
       final detail = await repository.getTripDetail(21);
 
       expect(history.isRight(), isTrue);

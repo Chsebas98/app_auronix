@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:auronix_app/app/core/network/types/request_extras.dart';
 
 /// Interceptor de logs que enmascara headers de autorización y campos
 /// sensibles (contraseñas, tokens) antes de imprimir cualquier request,
@@ -28,7 +29,7 @@ class LoggingInterceptor extends Interceptor {
     debugPrint(
       'Dio: --> ${options.method} ${options.uri}\n'
       'Headers: ${_sanitizeHeaders(options.headers)}\n'
-      'Body: ${_sanitizeBody(options.data)}',
+      'Body: ${_body(options, options.data)}',
     );
     handler.next(options);
   }
@@ -37,7 +38,7 @@ class LoggingInterceptor extends Interceptor {
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     debugPrint(
       'Dio: <-- ${response.statusCode} ${response.requestOptions.uri}\n'
-      'Body: ${_sanitizeBody(response.data)}',
+      'Body: ${_body(response.requestOptions, response.data)}',
     );
     handler.next(response);
   }
@@ -46,7 +47,7 @@ class LoggingInterceptor extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) {
     debugPrint(
       'Dio: <-- ERROR ${err.response?.statusCode} ${err.requestOptions.uri}\n'
-      'Body: ${_sanitizeBody(err.response?.data)}',
+      'Body: ${_body(err.requestOptions, err.response?.data)}',
     );
     handler.next(err);
   }
@@ -59,6 +60,11 @@ class LoggingInterceptor extends Interceptor {
       ),
     );
   }
+
+  static dynamic _body(RequestOptions options, dynamic data) =>
+      options.extra[RequestExtras.privateUserData] == true
+      ? _mask
+      : _sanitizeBody(data);
 
   static dynamic _sanitizeBody(dynamic data) {
     if (data is Map) {

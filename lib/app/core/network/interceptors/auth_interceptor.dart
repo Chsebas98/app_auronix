@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:auronix_app/app/core/bloc/session-bloc/session_bloc.dart';
+import 'package:auronix_app/app/core/network/secure_storage_service.dart';
+import 'package:auronix_app/app/core/network/types/request_extras.dart';
 import 'package:auronix_app/app/database/app_database.dart';
 import 'package:auronix_app/app/database/db_constants.dart';
 import 'package:auronix_app/features/auth/data/datasources/auth_remote_datasource.dart';
@@ -11,6 +13,7 @@ class AuthInterceptor extends Interceptor {
   final AppDatabase _db;
   final AuthRemoteDatasource _authRemote;
   final Dio _dio;
+  final SecureStorageService? _secureStorage;
   // Closure, no la instancia directa: SessionBloc se registra en GetIt
   // DESPUES de que este interceptor se construye (ver dependency_injection.dart).
   final SessionBloc Function() _sessionBloc;
@@ -25,9 +28,11 @@ class AuthInterceptor extends Interceptor {
     required AuthRemoteDatasource authRemote,
     required Dio dio,
     required SessionBloc Function() sessionBloc,
+    SecureStorageService? secureStorage,
   }) : _db = db,
        _authRemote = authRemote,
        _dio = dio,
+       _secureStorage = secureStorage,
        _sessionBloc = sessionBloc;
 
   // ── onRequest ────────────────────────────────────────────────────
@@ -38,6 +43,39 @@ class AuthInterceptor extends Interceptor {
     RequestInterceptorHandler handler,
   ) async {
     if (_isPublicRoute(options.path)) return handler.next(options);
+
+    if (options.extra[RequestExtras.privateUserData] == true &&
+        _secureStorage != null) {
+      final session = _sessionBloc().state;
+      if (session is! SessionAuthenticated ||
+          session.dataUser.tokenAccess.isEmpty) {
+        return handler.reject(
+          DioException(requestOptions: options, type: DioExceptionType.unknown),
+        );
+      }
+      final result = await _secureStorage.getAccessToken();
+      if (result.isLeft()) {
+        return handler.reject(
+          DioException(requestOptions: options, type: DioExceptionType.unknown),
+        );
+      }
+      final token = result.fold((_) => null, (value) => value);
+      if (token != null && token == session.dataUser.tokenAccess) {
+        options.headers['Authorization'] = ['Bearer', token].join(' ');
+        return handler.next(options);
+      }
+      final activeUser = await _db.getActiveUserMap();
+      final legacyToken = activeUser?[DbConstants.colTokenAccess] as String?;
+      if (legacyToken != null &&
+          legacyToken.isNotEmpty &&
+          legacyToken == session.dataUser.tokenAccess) {
+        options.headers['Authorization'] = ['Bearer', legacyToken].join(' ');
+        return handler.next(options);
+      }
+      return handler.reject(
+        DioException(requestOptions: options, type: DioExceptionType.unknown),
+      );
+    }
 
     final activeUser = await _db.getActiveUserMap();
     final accessToken = activeUser?[DbConstants.colTokenAccess] as String?;
@@ -57,6 +95,11 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     if (err.response?.statusCode != 401) return handler.next(err);
+
+    if (err.requestOptions.extra[RequestExtras.privateUserData] == true) {
+      _sessionBloc().add(const LoggoutUserEvent());
+      return handler.next(err);
+    }
 
     debugPrint('401 en: ${err.requestOptions.path}');
 

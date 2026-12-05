@@ -3,5 +3,7 @@ import 'package:auronix_app/features/client_profile/domain/entities/user_profile
 import 'package:dartz/dartz.dart';
 
 abstract class ProfileRepository {
-  Future<Either<Failure, UserProfile>> getProfile(int userId);
+  Future<Either<Failure, UserProfile>> getProfile();
+
+  Future<Either<Failure, UserProfile>> updateProfile(UserProfile profile);
 }

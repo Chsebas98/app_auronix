@@ -5,7 +5,6 @@ import 'package:dartz/dartz.dart';
 
 abstract class TripHistoryRepository {
   Future<Either<Failure, PaginatedTrips>> getHistory({
-    required int userId,
     required int page,
     required int size,
   });

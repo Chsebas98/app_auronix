@@ -22,6 +22,19 @@ class AuthFailure extends Failure {
   const AuthFailure({required super.message, super.detail, super.statusCode});
 }
 
+class UnauthorizedAccessFailure extends Failure {
+  const UnauthorizedAccessFailure()
+    : super(
+        message: 'No tienes permiso para acceder a estos datos.',
+        statusCode: 403,
+      );
+}
+
+class TripNotFoundFailure extends Failure {
+  const TripNotFoundFailure()
+    : super(message: 'No se encontró el viaje.', statusCode: 404);
+}
+
 class UnexpectedFailure extends Failure {
   const UnexpectedFailure({required super.message, super.detail});
 }

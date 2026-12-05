@@ -13,6 +13,9 @@ import 'package:auronix_app/app/network/websocket_manager.dart';
 import 'package:auronix_app/features/auth/auth.dart';
 import 'package:auronix_app/features/auth/data/datasources/auth_local_services.dart';
 import 'package:auronix_app/features/client/data/datasources/remote/client_profile_remote_datasource.dart';
+import 'package:auronix_app/features/client_profile/data/datasources/profile_remote_data_source.dart';
+import 'package:auronix_app/features/client_profile/data/repositories/profile_repository_impl.dart';
+import 'package:auronix_app/features/client_profile/domain/repositories/profile_repository.dart';
 import 'package:auronix_app/features/home/data/datasources/directions_remote_data_source.dart';
 import 'package:auronix_app/features/home/data/datasources/places_remote_data_source.dart';
 import 'package:auronix_app/features/home/data/repositories/directions_repository_impl.dart';
@@ -34,12 +37,15 @@ import 'package:auronix_app/features/home/domain/usecases/get_driver_home_usecas
 import 'package:auronix_app/features/home/presentation/bloc/client-bloc/home_client_bloc.dart';
 import 'package:auronix_app/features/home/presentation/bloc/driver-bloc/home_driver_bloc.dart';
 import 'package:auronix_app/features/trips/data/datasources/remote/client_trip_remote_datasource.dart';
+import 'package:auronix_app/features/trips/data/datasources/trip_history_remote_data_source.dart';
 import 'package:auronix_app/features/trips/data/datasources/remote/driver_trip_remote_datasource.dart';
 import 'package:auronix_app/features/trips/data/datasources/socket/client_position_listener.dart';
 import 'package:auronix_app/features/trips/data/datasources/socket/driver_position_sender.dart';
 import 'package:auronix_app/features/trips/data/datasources/socket/driver_trip_socket.dart';
 import 'package:auronix_app/features/trips/data/datasources/socket/trip_status_socket.dart';
 import 'package:auronix_app/features/trips/data/repository/trip_repository_impl.dart';
+import 'package:auronix_app/features/trips/data/repositories/trip_history_repository_impl.dart';
+import 'package:auronix_app/features/trips/domain/repositories/trip_history_repository.dart';
 import 'package:auronix_app/features/trips/domain/repository/trip_repository.dart';
 import 'package:auronix_app/features/trips/domain/usecases/client/cancel_trip_usecase.dart';
 import 'package:auronix_app/features/trips/domain/usecases/client/get_trip_status_usecase.dart';
@@ -141,6 +147,7 @@ Future<void> initDependencies() async {
       dio: dioBasic,
       authRemote: authRemote,
       sessionBloc: () => sl<SessionBloc>(),
+      secureStorage: sl<SecureStorageService>(),
     ),
   );
   dioBasic.interceptors.add(IdempotencyInterceptor());
@@ -255,6 +262,19 @@ Future<void> initDependencies() async {
 
   sl.registerLazySingleton<DriverTripRemoteDatasource>(
     () => DriverTripRemoteDatasource(dio: sl<Dio>()),
+  );
+
+  sl.registerLazySingleton<TripHistoryRemoteDataSource>(
+    () => TripHistoryRemoteDataSource(dio: sl<Dio>()),
+  );
+  sl.registerLazySingleton<TripHistoryRepository>(
+    () => TripHistoryRepositoryImpl(remote: sl<TripHistoryRemoteDataSource>()),
+  );
+  sl.registerLazySingleton<ProfileRemoteDataSource>(
+    () => ProfileRemoteDataSource(dio: sl<Dio>()),
+  );
+  sl.registerLazySingleton<ProfileRepository>(
+    () => ProfileRepositoryImpl(remote: sl<ProfileRemoteDataSource>()),
   );
 
   // WebSocket URL derivada de apiBaseUrl (T2-C6: wss:// obligatorio en
