@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:auronix_app/app/environments/environment.dart';
 import 'package:auronix_app/app/environments/flavors/env_base_config.dart';
@@ -50,7 +49,9 @@ class _Adapter implements HttpClientAdapter {
     return ResponseBody.fromString(
       jsonEncode(body),
       status,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -98,25 +99,30 @@ void main() {
     Environment().config = previousConfig;
   });
 
-  test('T40-C3: envía paginación con la sesión y convierte el historial', () async {
-    adapter.body = {
-      'content': [_trip()],
-      'page': 1,
-      'totalPages': 3,
-    };
-    final result = await repository.getHistory(page: 1, size: 10);
-    final history = result.getOrElse(() => throw StateError('Expected history'));
-    expect(history.page, 1);
-    expect(history.totalPages, 3);
-    expect(history.content.single.estado, TripStatus.completado);
-    expect(history.content.single.calificacion, 5);
-    final request = adapter.requests.single;
-    expect(request.method, 'GET');
-    expect(request.uri.path, '/api/v1/trips/history');
-    expect(request.queryParameters, {'page': 1, 'size': 10});
-    expect(request.headers['Authorization'], ['Bearer', 'fixture'].join(' '));
-    expect(request.headers.containsKey('X-User-Id'), isFalse);
-  });
+  test(
+    'T40-C3: envía paginación con la sesión y convierte el historial',
+    () async {
+      adapter.body = {
+        'content': [_trip()],
+        'page': 1,
+        'totalPages': 3,
+      };
+      final result = await repository.getHistory(page: 1, size: 10);
+      final history = result.getOrElse(
+        () => throw StateError('Expected history'),
+      );
+      expect(history.page, 1);
+      expect(history.totalPages, 3);
+      expect(history.content.single.estado, TripStatus.completado);
+      expect(history.content.single.calificacion, 5);
+      final request = adapter.requests.single;
+      expect(request.method, 'GET');
+      expect(request.uri.path, '/api/v1/trips/history');
+      expect(request.queryParameters, {'page': 1, 'size': 10});
+      expect(request.headers['Authorization'], ['Bearer', 'fixture'].join(' '));
+      expect(request.headers.containsKey('X-User-Id'), isFalse);
+    },
+  );
 
   test('T40-C3: soporta la URL base /api del ambiente', () async {
     Environment().config = _Config('https://example.test/api/');
@@ -151,42 +157,59 @@ void main() {
     }
   });
 
-  test('T40-C3: detalle real sin desglose no inventa datos financieros', () async {
-    adapter.body = _trip();
-    final result = await repository.getTripDetail(21);
-    final detail = result.getOrElse(() => throw StateError('Expected detail'));
-    expect(adapter.requests.single.uri.path, '/api/v1/trips/21');
-    expect(detail.montoBase, isNull);
-    expect(detail.descuento, isNull);
-    expect(detail.metodoPago, isNull);
-    adapter.body = {
-      ..._trip(),
-      'montoBase': 140,
-      'descuento': 14.5,
-      'metodoPago': 'tarjeta',
-      'calificacionComentario': 'Bien',
-    };
-    final full = (await repository.getTripDetail(21))
-        .getOrElse(() => throw StateError('Expected detail'));
-    expect(full.montoBase, 140);
-    expect(full.descuento, 14.5);
-    expect(full.metodoPago, 'tarjeta');
-    expect(full.calificacionComentario, 'Bien');
-  });
+  test(
+    'T40-C3: detalle real sin desglose no inventa datos financieros',
+    () async {
+      adapter.body = _trip();
+      final result = await repository.getTripDetail(21);
+      final detail = result.getOrElse(
+        () => throw StateError('Expected detail'),
+      );
+      expect(adapter.requests.single.uri.path, '/api/v1/trips/21');
+      expect(detail.montoBase, isNull);
+      expect(detail.descuento, isNull);
+      expect(detail.metodoPago, isNull);
+      adapter.body = {
+        ..._trip(),
+        'montoBase': 140,
+        'descuento': 14.5,
+        'metodoPago': 'tarjeta',
+        'calificacionComentario': 'Bien',
+      };
+      final full = (await repository.getTripDetail(
+        21,
+      )).getOrElse(() => throw StateError('Expected detail'));
+      expect(full.montoBase, 140);
+      expect(full.descuento, 14.5);
+      expect(full.metodoPago, 'tarjeta');
+      expect(full.calificacionComentario, 'Bien');
+    },
+  );
 
   test('T40-C5: convierte 403, 404 y errores de red', () async {
     adapter.status = 403;
-    expect((await repository.getHistory(page: 0, size: 10)).swap().getOrElse(
-      () => throw StateError('Expected failure'),
-    ), isA<UnauthorizedAccessFailure>());
+    expect(
+      (await repository.getHistory(
+        page: 0,
+        size: 10,
+      )).swap().getOrElse(() => throw StateError('Expected failure')),
+      isA<UnauthorizedAccessFailure>(),
+    );
     adapter.status = 404;
-    expect((await repository.getTripDetail(21)).swap().getOrElse(
-      () => throw StateError('Expected failure'),
-    ), isA<TripNotFoundFailure>());
+    expect(
+      (await repository.getTripDetail(
+        21,
+      )).swap().getOrElse(() => throw StateError('Expected failure')),
+      isA<TripNotFoundFailure>(),
+    );
     adapter.offline = true;
-    expect((await repository.getHistory(page: 0, size: 10)).swap().getOrElse(
-      () => throw StateError('Expected failure'),
-    ), isA<NetworkFailure>());
+    expect(
+      (await repository.getHistory(
+        page: 0,
+        size: 10,
+      )).swap().getOrElse(() => throw StateError('Expected failure')),
+      isA<NetworkFailure>(),
+    );
   });
 
   test('T40-C3: rechaza paginación y calificaciones inválidas', () async {
@@ -194,7 +217,9 @@ void main() {
     expect((await repository.getHistory(page: 0, size: 0)).isLeft(), isTrue);
     expect(adapter.requests, isEmpty);
     adapter.body = {
-      'content': [{..._trip(), 'calificacion': 6}],
+      'content': [
+        {..._trip(), 'calificacion': 6},
+      ],
       'page': 0,
       'totalPages': 1,
     };

@@ -61,8 +61,9 @@ class LoggingInterceptor extends Interceptor {
   }
 
   static dynamic _body(RequestOptions options, dynamic data) =>
-      RegExp(r'/api/v1/(users/me|trips/(history|[0-9]+))/?$')
-          .hasMatch(options.uri.path)
+      RegExp(
+        r'/api/v1/(users/me|trips/(history|[0-9]+))/?$',
+      ).hasMatch(options.uri.path)
       ? _mask
       : _sanitizeBody(data);
 

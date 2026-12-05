@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:auronix_app/app/core/network/interceptors/auth_interceptor.dart';
 import 'package:auronix_app/app/database/app_database.dart';
@@ -57,7 +56,9 @@ class _Adapter implements HttpClientAdapter {
     return ResponseBody.fromString(
       jsonEncode(body),
       status,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -67,8 +68,9 @@ class _Adapter implements HttpClientAdapter {
 
 class _Database implements AppDatabase {
   @override
-  Future<Map<String, Object?>?> getActiveUserMap() async =>
-      {DbConstants.colTokenAccess: 'fixture'};
+  Future<Map<String, Object?>?> getActiveUserMap() async => {
+    DbConstants.colTokenAccess: 'fixture',
+  };
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -94,7 +96,9 @@ void main() {
       ),
     );
     dio.interceptors.add(LoggingInterceptor());
-    repository = ProfileRepositoryImpl(remote: ProfileRemoteDataSource(dio: dio));
+    repository = ProfileRepositoryImpl(
+      remote: ProfileRemoteDataSource(dio: dio),
+    );
   });
 
   tearDown(() {
@@ -102,29 +106,39 @@ void main() {
     Environment().config = previousConfig;
   });
 
-  test('T40-C4: obtiene y actualiza /users/me sin enviar identidad ni rol', () async {
-    final profile = (await repository.getProfile())
-        .getOrElse(() => throw StateError('Expected profile'));
-    expect(profile.rol, UserRole.pasajero);
-    expect(profile.nombre, 'Ana');
-    final updated = await repository.updateProfile(profile);
-    expect(updated.getOrElse(() => throw StateError('Expected profile')), profile);
-    expect(adapter.requests.map((r) => r.method), ['GET', 'PUT']);
-    for (final request in adapter.requests) {
-      expect(request.uri.path, '/api/v1/users/me');
-      expect(request.queryParameters, isEmpty);
-      expect(request.headers['Authorization'], ['Bearer', 'fixture'].join(' '));
-      expect(request.headers.containsKey('X-User-Id'), isFalse);
-    }
-    final data = adapter.requests.last.data;
-    final payload = data is String ? jsonDecode(data) : data;
-    expect(payload, {
-      'nombre': 'Ana',
-      'telefono': '5551234',
-      'email': 'ana@example.test',
-      'avatarUrl': null,
-    });
-  });
+  test(
+    'T40-C4: obtiene y actualiza /users/me sin enviar identidad ni rol',
+    () async {
+      final profile = (await repository.getProfile()).getOrElse(
+        () => throw StateError('Expected profile'),
+      );
+      expect(profile.rol, UserRole.pasajero);
+      expect(profile.nombre, 'Ana');
+      final updated = await repository.updateProfile(profile);
+      expect(
+        updated.getOrElse(() => throw StateError('Expected profile')),
+        profile,
+      );
+      expect(adapter.requests.map((r) => r.method), ['GET', 'PUT']);
+      for (final request in adapter.requests) {
+        expect(request.uri.path, '/api/v1/users/me');
+        expect(request.queryParameters, isEmpty);
+        expect(
+          request.headers['Authorization'],
+          ['Bearer', 'fixture'].join(' '),
+        );
+        expect(request.headers.containsKey('X-User-Id'), isFalse);
+      }
+      final data = adapter.requests.last.data;
+      final payload = data is String ? jsonDecode(data) : data;
+      expect(payload, {
+        'nombre': 'Ana',
+        'telefono': '5551234',
+        'email': 'ana@example.test',
+        'avatarUrl': null,
+      });
+    },
+  );
 
   test('T40-C4: no registra datos privados en éxito ni errores', () async {
     final lines = <String>[];
@@ -133,8 +147,9 @@ void main() {
       if (message != null) lines.add(message);
     };
     try {
-      final profile = (await repository.getProfile())
-          .getOrElse(() => throw StateError('Expected profile'));
+      final profile = (await repository.getProfile()).getOrElse(
+        () => throw StateError('Expected profile'),
+      );
       await repository.updateProfile(profile);
       adapter.status = 403;
       await repository.getProfile();
@@ -148,9 +163,12 @@ void main() {
 
   test('T40-C5: convierte errores y rechaza respuestas inválidas', () async {
     adapter.status = 403;
-    expect((await repository.getProfile()).swap().getOrElse(
-      () => throw StateError('Expected failure'),
-    ), isA<UnauthorizedAccessFailure>());
+    expect(
+      (await repository.getProfile()).swap().getOrElse(
+        () => throw StateError('Expected failure'),
+      ),
+      isA<UnauthorizedAccessFailure>(),
+    );
     adapter.offline = true;
     const profile = UserProfile(
       nombre: 'Ana',
@@ -158,9 +176,12 @@ void main() {
       email: 'ana@example.test',
       rol: UserRole.pasajero,
     );
-    expect((await repository.updateProfile(profile)).swap().getOrElse(
-      () => throw StateError('Expected failure'),
-    ), isA<NetworkFailure>());
+    expect(
+      (await repository.updateProfile(
+        profile,
+      )).swap().getOrElse(() => throw StateError('Expected failure')),
+      isA<NetworkFailure>(),
+    );
     adapter.offline = false;
     adapter.status = 200;
     adapter.body = {'rol': 'DESCONOCIDO'};

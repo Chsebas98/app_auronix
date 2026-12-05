@@ -7,19 +7,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _ProfileRepository implements ProfileRepository {
   @override
-  Future<Either<Failure, UserProfile>> getProfile() async =>
-      const Right(
-        UserProfile(
-          nombre: 'Ana Pérez',
-          telefono: '+525500000000',
-          email: 'ana@example.com',
-          rol: UserRole.pasajero,
-        ),
-      );
+  Future<Either<Failure, UserProfile>> getProfile() async => const Right(
+    UserProfile(
+      nombre: 'Ana Pérez',
+      telefono: '+525500000000',
+      email: 'ana@example.com',
+      rol: UserRole.pasajero,
+    ),
+  );
 
   @override
-  Future<Either<Failure, UserProfile>> updateProfile(UserProfile profile) async =>
-      Right(profile);
+  Future<Either<Failure, UserProfile>> updateProfile(
+    UserProfile profile,
+  ) async => Right(profile);
 }
 
 void main() {
