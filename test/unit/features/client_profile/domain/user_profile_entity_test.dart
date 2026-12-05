@@ -7,20 +7,24 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _ProfileRepository implements ProfileRepository {
   @override
-  Future<Either<Failure, UserProfile>> getProfile(int userId) async =>
-      const Right(
-        UserProfile(
-          nombre: 'Ana Pérez',
-          telefono: '+525500000000',
-          email: 'ana@example.com',
-          rol: UserRole.pasajero,
-        ),
-      );
+  Future<Either<Failure, UserProfile>> getProfile() async => const Right(
+    UserProfile(
+      nombre: 'Ana Pérez',
+      telefono: '+525500000000',
+      email: 'ana@example.com',
+      rol: UserRole.pasajero,
+    ),
+  );
+
+  @override
+  Future<Either<Failure, UserProfile>> updateProfile(
+    UserProfile profile,
+  ) async => Right(profile);
 }
 
 void main() {
   test('T39-C4: contrato de perfil devuelve una entidad de dominio', () async {
-    final result = await _ProfileRepository().getProfile(7);
+    final result = await _ProfileRepository().getProfile();
 
     expect(result.isRight(), isTrue);
   });

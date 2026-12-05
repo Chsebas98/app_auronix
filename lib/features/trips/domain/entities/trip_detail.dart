@@ -10,15 +10,15 @@ class TripDetail extends TripSummary {
     required super.origenDireccion,
     required super.destinoDireccion,
     super.calificacion,
-    required this.montoBase,
-    required this.descuento,
-    required this.metodoPago,
+    this.montoBase,
+    this.descuento,
+    this.metodoPago,
     this.calificacionComentario,
   });
 
-  final double montoBase;
-  final double descuento;
-  final String metodoPago;
+  final double? montoBase;
+  final double? descuento;
+  final String? metodoPago;
   final String? calificacionComentario;
 
   @override
