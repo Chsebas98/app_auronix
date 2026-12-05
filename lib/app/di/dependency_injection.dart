@@ -16,6 +16,7 @@ import 'package:auronix_app/features/client/data/datasources/remote/client_profi
 import 'package:auronix_app/features/client_profile/data/datasources/profile_remote_data_source.dart';
 import 'package:auronix_app/features/client_profile/data/repositories/profile_repository_impl.dart';
 import 'package:auronix_app/features/client_profile/domain/repositories/profile_repository.dart';
+import 'package:auronix_app/features/client_profile/presentation/bloc/profile_bloc.dart';
 import 'package:auronix_app/features/home/data/datasources/directions_remote_data_source.dart';
 import 'package:auronix_app/features/home/data/datasources/places_remote_data_source.dart';
 import 'package:auronix_app/features/home/data/repositories/directions_repository_impl.dart';
@@ -274,6 +275,9 @@ Future<void> initDependencies() async {
   );
   sl.registerLazySingleton<ProfileRepository>(
     () => ProfileRepositoryImpl(remote: sl<ProfileRemoteDataSource>()),
+  );
+  sl.registerFactory<ProfileBloc>(
+    () => ProfileBloc(repository: sl<ProfileRepository>()),
   );
 
   // WebSocket URL derivada de apiBaseUrl (T2-C6: wss:// obligatorio en
