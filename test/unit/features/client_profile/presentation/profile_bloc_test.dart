@@ -62,10 +62,7 @@ void main() {
     },
     build: () => ProfileBloc(repository: repository),
     act: (bloc) => bloc.add(const LoadUserProfile()),
-    expect: () => [
-      const ProfileLoading(),
-      const ProfileError('Sin red.'),
-    ],
+    expect: () => [const ProfileLoading(), const ProfileError('Sin red.')],
   );
 
   blocTest<ProfileBloc, ProfileState>(
@@ -140,9 +137,8 @@ void main() {
   blocTest<ProfileBloc, ProfileState>(
     'no actualiza antes de cargar un perfil',
     build: () => ProfileBloc(repository: repository),
-    act: (bloc) => bloc.add(
-      const UpdateUserProfile(nombre: 'Ana', telefono: '5551234'),
-    ),
+    act: (bloc) =>
+        bloc.add(const UpdateUserProfile(nombre: 'Ana', telefono: '5551234')),
     expect: () => [const ProfileError('Primero debes cargar el perfil.')],
     verify: (_) => expect(repository.updateCalls, 0),
   );
