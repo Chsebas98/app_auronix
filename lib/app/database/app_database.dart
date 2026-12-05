@@ -365,6 +365,30 @@ class AppDatabase {
     );
   }
 
+  Future<bool> updateTokensIfUnchanged({
+    required String tokenAccess,
+    required String tokenRefresh,
+    required String userType,
+    required String previousAccessToken,
+    required String email,
+  }) async {
+    final db = await database;
+    final updated = await db.update(
+      DbConstants.tableUser,
+      {
+        DbConstants.colTokenAccess: tokenAccess,
+        DbConstants.colTokenRefresh: tokenRefresh,
+        DbConstants.colTokenExpiresAt: DateTime.now()
+            .add(const Duration(hours: 1))
+            .millisecondsSinceEpoch,
+      },
+      where: '${DbConstants.colUserType} = ? AND '
+          '${DbConstants.colTokenAccess} = ? AND ${DbConstants.colEmail} = ?',
+      whereArgs: [userType, previousAccessToken, email],
+    );
+    return updated == 1;
+  }
+
   Future<String?> getRefreshToken(String userType) async {
     final db = await database;
     final rows = await db.query(

@@ -16,6 +16,7 @@ class AuthInterceptor extends Interceptor {
   final SecureStorageService? _secureStorage;
   static const _privateSession = 'privateSession';
   static const _secureSession = 'secureSession';
+  static const _privateRetry = 'privateRetry';
   // Closure, no la instancia directa: SessionBloc se registra en GetIt
   // DESPUES de que este interceptor se construye (ver dependency_injection.dart).
   final SessionBloc Function() _sessionBloc;
@@ -119,6 +120,10 @@ class AuthInterceptor extends Interceptor {
         !identical(_sessionBloc().state, requestSession)) {
       return handler.next(err);
     }
+    if (err.requestOptions.extra[_privateRetry] == true) {
+      _sessionBloc().add(const LoggoutUserEvent());
+      return handler.next(err);
+    }
     if (err.requestOptions.extra[_secureSession] == true) {
       _sessionBloc().add(const LoggoutUserEvent());
       return handler.next(err);
@@ -137,6 +142,7 @@ class AuthInterceptor extends Interceptor {
         final newToken = await completer.future;
         final retryOptions = err.requestOptions;
         retryOptions.headers['Authorization'] = 'Bearer $newToken';
+        if (requestSession != null) retryOptions.extra[_privateRetry] = true;
         final response = await _dio.fetch(retryOptions); // usa _dio configurado
         return handler.resolve(response);
       } catch (e) {
@@ -152,6 +158,8 @@ class AuthInterceptor extends Interceptor {
       final activeUser = await _db.getActiveUserMap();
       final userType = activeUser?[DbConstants.colUserType] as String?;
       final refreshToken = activeUser?[DbConstants.colTokenRefresh] as String?;
+      final previousAccessToken =
+          activeUser?[DbConstants.colTokenAccess] as String?;
 
       if (refreshToken == null || refreshToken.isEmpty || userType == null) {
         debugPrint('Sin refresh token — notificando expiración de sesión');
@@ -190,11 +198,25 @@ class AuthInterceptor extends Interceptor {
         _resolveQueue(null);
         return handler.next(err);
       }
-      await _db.updateTokens(
-        tokenAccess: newAccessToken,
-        tokenRefresh: newRefreshToken,
-        userType: userType,
-      );
+      if (requestSession is SessionAuthenticated) {
+        if (previousAccessToken == null ||
+            !await _db.updateTokensIfUnchanged(
+              tokenAccess: newAccessToken,
+              tokenRefresh: newRefreshToken,
+              userType: userType,
+              previousAccessToken: previousAccessToken,
+              email: requestSession.dataUser.email,
+            )) {
+          _resolveQueue(null);
+          return handler.next(err);
+        }
+      } else {
+        await _db.updateTokens(
+          tokenAccess: newAccessToken,
+          tokenRefresh: newRefreshToken,
+          userType: userType,
+        );
+      }
 
       debugPrint('Tokens refrescados');
 
@@ -204,6 +226,7 @@ class AuthInterceptor extends Interceptor {
       // Reintentar el request original
       final retryOptions = err.requestOptions;
       retryOptions.headers['Authorization'] = 'Bearer $newAccessToken';
+      if (requestSession != null) retryOptions.extra[_privateRetry] = true;
       final retryResponse = await _dio.fetch(
         retryOptions,
       ); // usa _dio configurado
@@ -211,8 +234,9 @@ class AuthInterceptor extends Interceptor {
     } catch (e) {
       debugPrint('Error en refresh: $e');
       _resolveQueue(null);
-      if (requestSession == null ||
-          identical(_sessionBloc().state, requestSession)) {
+      if (err.requestOptions.extra[_privateRetry] != true &&
+          (requestSession == null ||
+              identical(_sessionBloc().state, requestSession))) {
         _sessionBloc().add(const LoggoutUserEvent());
       }
       return handler.next(err);

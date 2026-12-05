@@ -105,6 +105,19 @@ class _Database implements AppDatabase {
   }
 
   @override
+  Future<bool> updateTokensIfUnchanged({
+    required String tokenAccess,
+    required String tokenRefresh,
+    required String userType,
+    required String previousAccessToken,
+    required String email,
+  }) async {
+    if (token != previousAccessToken || this.email != email) return false;
+    token = tokenAccess;
+    return true;
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -112,11 +125,14 @@ class _Remote implements AuthRemoteDatasource {
   _Remote(this.adapter);
   final _Adapter adapter;
   int refreshes = 0;
+  bool retrySucceeds = true;
+  void Function()? onRefresh;
 
   @override
   Future<Map<String, dynamic>> refreshClientToken(String refreshToken) async {
     refreshes++;
-    adapter.status = 200;
+    onRefresh?.call();
+    if (retrySucceeds) adapter.status = 200;
     return {
       'response': true,
       'result': {
@@ -280,6 +296,42 @@ void main() {
     expect(db.token, 'refreshed-session');
     expect(adapter.requests, hasLength(2));
     expect(session.events, isEmpty);
+  });
+
+  test('T40-C5: un segundo 401 no espera su propio refresh', () async {
+    session.current = SessionAuthenticated(
+      dataUser: (session.current as SessionAuthenticated).dataUser.copyWith(
+        tokenAccess: 'legacy-session',
+      ),
+    );
+    db.token = 'legacy-session';
+    db.email = 'user@example.test';
+    adapter.status = 401;
+    remote.retrySucceeds = false;
+    final result = await repository.getProfile().timeout(
+      const Duration(seconds: 2),
+    );
+    expect(result.isLeft(), isTrue);
+    expect(adapter.requests, hasLength(2));
+    expect(session.events, isNotEmpty);
+  });
+
+  test('T40-C4: refresh no sobrescribe otra cuenta', () async {
+    session.current = SessionAuthenticated(
+      dataUser: (session.current as SessionAuthenticated).dataUser.copyWith(
+        tokenAccess: 'legacy-session',
+      ),
+    );
+    db.token = 'legacy-session';
+    db.email = 'user@example.test';
+    adapter.status = 401;
+    remote.onRefresh = () {
+      db.token = 'new-account';
+      db.email = 'other@example.test';
+    };
+    expect((await repository.getProfile()).isLeft(), isTrue);
+    expect(db.token, 'new-account');
+    expect(adapter.requests, hasLength(1));
   });
 
   test('T40-C5: un 401 seguro no refresca con la sesión legacy', () async {
