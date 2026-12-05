@@ -86,8 +86,8 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
     required TripHistoryRepository repository,
     this.pageSize = 20,
   }) : assert(pageSize > 0),
-      _repository = repository,
-      super(const TripHistoryInitial()) {
+       _repository = repository,
+       super(const TripHistoryInitial()) {
     on<LoadTripHistory>((event, emit) => _loadHistory(emit));
     on<RefreshTripHistory>((event, emit) => _loadHistory(emit));
     on<LoadMoreTrips>(_loadMore);
