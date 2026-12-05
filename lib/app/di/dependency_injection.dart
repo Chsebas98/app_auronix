@@ -60,6 +60,7 @@ import 'package:auronix_app/features/trips/domain/usecases/driver/rate_passenger
 import 'package:auronix_app/features/trips/domain/usecases/driver/start_trip_usecase.dart';
 import 'package:auronix_app/features/trips/presentation/bloc/client-bloc/client_trip_bloc.dart';
 import 'package:auronix_app/features/trips/presentation/bloc/driver-bloc/driver_trip_bloc.dart';
+import 'package:auronix_app/features/trips/presentation/bloc/trip_history_bloc.dart';
 import 'package:auronix_app/shared/blocs/modals/modal_temp_cubit.dart';
 import 'package:auronix_app/shared/templates/appbar/bottom-appbar/cubit/bottom_nav_cubit.dart';
 import 'package:dio/dio.dart';
@@ -345,6 +346,10 @@ Future<void> initDependencies() async {
   );
 
   // ── 10. Trips — blocs ─────────────────────────────────────────────────────
+
+  sl.registerFactory<TripHistoryBloc>(
+    () => TripHistoryBloc(repository: sl<TripHistoryRepository>()),
+  );
 
   sl.registerLazySingleton<DriverTripBloc>(
     () => DriverTripBloc(
