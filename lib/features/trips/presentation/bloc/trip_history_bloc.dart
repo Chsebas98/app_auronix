@@ -59,12 +59,13 @@ class TripHistoryLoaded extends TripHistoryState {
 }
 
 class TripHistoryError extends TripHistoryState {
-  const TripHistoryError(this.message);
+  const TripHistoryError(this.message, {this.history});
 
   final String message;
+  final PaginatedTrips? history;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, history];
 }
 
 class TripDetailLoading extends TripHistoryState {
@@ -81,8 +82,10 @@ class TripDetailLoaded extends TripHistoryState {
 }
 
 class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
-  TripHistoryBloc({required TripHistoryRepository repository, this.pageSize = 20})
-    : assert(pageSize > 0),
+  TripHistoryBloc({
+    required TripHistoryRepository repository,
+    this.pageSize = 20,
+  }) : assert(pageSize > 0),
       _repository = repository,
       super(const TripHistoryInitial()) {
     on<LoadTripHistory>((event, emit) => _loadHistory(emit));
@@ -111,9 +114,13 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
     LoadMoreTrips event,
     Emitter<TripHistoryState> emit,
   ) async {
-    final current = state;
-    if (current is! TripHistoryLoaded ||
-        !current.history.hasNextPage ||
+    final current = switch (state) {
+      TripHistoryLoaded(:final history) => history,
+      TripHistoryError(:final history) => history,
+      _ => null,
+    };
+    if (current == null ||
+        !current.hasNextPage ||
         _loadingPageGeneration == _generation) {
       return;
     }
@@ -121,28 +128,30 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
     _loadingPageGeneration = generation;
     try {
       final result = await _repository.getHistory(
-        page: current.history.page + 1,
+        page: current.page + 1,
         size: pageSize,
       );
       if (generation != _generation || emit.isDone) return;
-      result.fold((failure) => emit(TripHistoryError(_message(failure))), (
-        next,
-      ) {
-        final ids = <int>{};
-        final trips = <TripSummary>[
-          for (final trip in [...current.history.content, ...next.content])
-            if (ids.add(trip.id)) trip,
-        ];
-        emit(
-          TripHistoryLoaded(
-            PaginatedTrips(
-              content: trips,
-              page: next.page,
-              totalPages: next.totalPages,
+      result.fold(
+        (failure) =>
+            emit(TripHistoryError(_message(failure), history: current)),
+        (next) {
+          final ids = <int>{};
+          final trips = <TripSummary>[
+            for (final trip in [...current.content, ...next.content])
+              if (ids.add(trip.id)) trip,
+          ];
+          emit(
+            TripHistoryLoaded(
+              PaginatedTrips(
+                content: trips,
+                page: next.page,
+                totalPages: next.totalPages,
+              ),
             ),
-          ),
-        );
-      });
+          );
+        },
+      );
     } finally {
       if (_loadingPageGeneration == generation) _loadingPageGeneration = null;
     }

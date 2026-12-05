@@ -59,12 +59,14 @@ TripDetail _detail(TripStatus status, {bool extended = false}) => TripDetail(
 
 void main() {
   late _Repository repository;
+  late Completer<Either<Failure, PaginatedTrips>> pendingPage;
 
   setUp(() => repository = _Repository());
 
   blocTest<TripHistoryBloc, TripHistoryState>(
     'T41-C4: carga la primera página',
-    setUp: () => repository.history = (_) async => Right(_page(0, 1, [_trip(1)])),
+    setUp: () =>
+        repository.history = (_) async => Right(_page(0, 1, [_trip(1)])),
     build: () => TripHistoryBloc(repository: repository),
     act: (bloc) => bloc.add(const LoadTripHistory()),
     expect: () => [
@@ -105,7 +107,7 @@ void main() {
         if (page == 0) return Right(_page(0, 3, [_trip(1)]));
         return next.future;
       };
-      _pendingPage = next;
+      pendingPage = next;
     },
     build: () => TripHistoryBloc(repository: repository),
     act: (bloc) async {
@@ -114,7 +116,7 @@ void main() {
       bloc.add(const LoadMoreTrips());
       bloc.add(const LoadMoreTrips());
       await pumpEventQueue();
-      _pendingPage.complete(Right(_page(1, 3, [_trip(2)])));
+      pendingPage.complete(Right(_page(1, 3, [_trip(2)])));
     },
     expect: () => [
       const TripHistoryLoading(),
@@ -122,6 +124,35 @@ void main() {
       TripHistoryLoaded(_page(1, 3, [_trip(1), _trip(2)])),
     ],
     verify: (_) => expect(repository.calls, [(0, 20), (1, 20)]),
+  );
+
+  blocTest<TripHistoryBloc, TripHistoryState>(
+    'un error de paginación conserva el historial y permite reintentar',
+    setUp: () {
+      var attempts = 0;
+      repository.history = (page) async {
+        if (page == 0) return Right(_page(0, 2, [_trip(1)]));
+        if (attempts++ == 0) {
+          return const Left(NetworkFailure(message: 'Sin conexión.'));
+        }
+        return Right(_page(1, 2, [_trip(2)]));
+      };
+    },
+    build: () => TripHistoryBloc(repository: repository),
+    act: (bloc) async {
+      bloc.add(const LoadTripHistory());
+      await pumpEventQueue();
+      bloc.add(const LoadMoreTrips());
+      await pumpEventQueue();
+      bloc.add(const LoadMoreTrips());
+    },
+    expect: () => [
+      const TripHistoryLoading(),
+      TripHistoryLoaded(_page(0, 2, [_trip(1)])),
+      TripHistoryError('Sin conexión.', history: _page(0, 2, [_trip(1)])),
+      TripHistoryLoaded(_page(1, 2, [_trip(1), _trip(2)])),
+    ],
+    verify: (_) => expect(repository.calls, [(0, 20), (1, 20), (1, 20)]),
   );
 
   for (final failure in [
@@ -138,7 +169,9 @@ void main() {
       act: (bloc) => bloc.add(const LoadTripHistory()),
       expect: () => [
         const TripHistoryLoading(),
-        TripHistoryError(failure.message.isEmpty ? failure.detail! : failure.message),
+        TripHistoryError(
+          failure.message.isEmpty ? failure.detail! : failure.message,
+        ),
       ],
     );
   }
@@ -161,7 +194,8 @@ void main() {
 
   blocTest<TripHistoryBloc, TripHistoryState>(
     'detalle inexistente emite error',
-    setUp: () => repository.detail = (_) async => const Left(TripNotFoundFailure()),
+    setUp: () =>
+        repository.detail = (_) async => const Left(TripNotFoundFailure()),
     build: () => TripHistoryBloc(repository: repository),
     act: (bloc) => bloc.add(const LoadTripDetail(1)),
     expect: () => [
@@ -175,14 +209,14 @@ void main() {
     setUp: () {
       var first = true;
       repository.history = (page) async {
-        if (page == 1) return _pendingPage.future;
+        if (page == 1) return pendingPage.future;
         if (first) {
           first = false;
           return Right(_page(0, 2, [_trip(1)]));
         }
         return Right(_page(0, 1, [_trip(3)]));
       };
-      _pendingPage = Completer<Either<Failure, PaginatedTrips>>();
+      pendingPage = Completer<Either<Failure, PaginatedTrips>>();
     },
     build: () => TripHistoryBloc(repository: repository),
     act: (bloc) async {
@@ -192,7 +226,7 @@ void main() {
       await pumpEventQueue();
       bloc.add(const RefreshTripHistory());
       await pumpEventQueue();
-      _pendingPage.complete(Right(_page(1, 2, [_trip(2)])));
+      pendingPage.complete(Right(_page(1, 2, [_trip(2)])));
     },
     expect: () => [
       const TripHistoryLoading(),
@@ -203,5 +237,3 @@ void main() {
     verify: (_) => expect(repository.calls, [(0, 20), (1, 20), (0, 20)]),
   );
 }
-
-late Completer<Either<Failure, PaginatedTrips>> _pendingPage;
