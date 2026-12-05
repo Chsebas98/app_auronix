@@ -19,14 +19,11 @@ class _ProfileRepository implements ProfileRepository {
 }
 
 void main() {
-  test(
-    'T39-C4: contrato de perfil devuelve una entidad de dominio',
-    () async {
-      final result = await _ProfileRepository().getProfile(7);
+  test('T39-C4: contrato de perfil devuelve una entidad de dominio', () async {
+    final result = await _ProfileRepository().getProfile(7);
 
-      expect(result.isRight(), isTrue);
-    },
-  );
+    expect(result.isRight(), isTrue);
+  });
 
   group('T39-C5: perfil mínimo de usuario', () {
     test('T39-C5: construye y compara perfiles con rol reutilizado', () {
@@ -49,24 +46,27 @@ void main() {
       expect(profile.avatarUrl, isNull);
     });
 
-    test('T39-C5: solo expone los campos necesarios para mostrar el perfil', () {
-      const profile = UserProfile(
-        nombre: 'Ana Pérez',
-        telefono: '+525500000000',
-        email: 'ana@example.com',
-        rol: UserRole.pasajero,
-        avatarUrl: 'https://example.com/avatar.png',
-      );
+    test(
+      'T39-C5: solo expone los campos necesarios para mostrar el perfil',
+      () {
+        const profile = UserProfile(
+          nombre: 'Ana Pérez',
+          telefono: '+525500000000',
+          email: 'ana@example.com',
+          rol: UserRole.pasajero,
+          avatarUrl: 'https://example.com/avatar.png',
+        );
 
-      expect(profile.props, [
-        'Ana Pérez',
-        '+525500000000',
-        'ana@example.com',
-        UserRole.pasajero,
-        'https://example.com/avatar.png',
-      ]);
-      expect(profile.toString(), isNot(contains('password')));
-      expect(profile.toString(), isNot(contains('token')));
-    });
+        expect(profile.props, [
+          'Ana Pérez',
+          '+525500000000',
+          'ana@example.com',
+          UserRole.pasajero,
+          'https://example.com/avatar.png',
+        ]);
+        expect(profile.toString(), isNot(contains('password')));
+        expect(profile.toString(), isNot(contains('token')));
+      },
+    );
   });
 }

@@ -11,9 +11,7 @@ class TripSummary extends Equatable {
     required this.origenDireccion,
     required this.destinoDireccion,
     this.calificacion,
-  }) : assert(
-         calificacion == null || (calificacion >= 1 && calificacion <= 5),
-       );
+  }) : assert(calificacion == null || (calificacion >= 1 && calificacion <= 5));
 
   final int id;
   final String codigoViaje;
