@@ -39,9 +39,11 @@ class _EditProfileModalState extends State<EditProfileModal> {
       value == null || value.trim().isEmpty ? 'Ingresa tu nombre' : null;
 
   String? _validatePhone(String? value) =>
-      RegExp(r'^[0-9]{10}$').hasMatch(value?.trim() ?? '')
+      RegExp(
+        r'^(?:\+[1-9][0-9]{6,14}|[0-9]{7,15})$',
+      ).hasMatch(value?.trim() ?? '')
       ? null
-      : 'Ingresa un teléfono de 10 dígitos';
+      : 'Ingresa un teléfono válido';
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +91,7 @@ class _EditProfileModalState extends State<EditProfileModal> {
                       obscureText: false,
                       hasShowHidePassword: false,
                       hasStrengthIndicator: false,
+                      inputFormatters: const [],
                       enabled: !updating,
                       validator: _validatePhone,
                       onChanged: (_) => setState(() {}),

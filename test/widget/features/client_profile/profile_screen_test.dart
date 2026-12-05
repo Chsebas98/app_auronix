@@ -146,14 +146,17 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const Key('profile-phone')),
-      '0987654321',
+      '+525500000000',
     );
     await tester.tap(find.text('Guardar'));
     await tester.pump();
     expect(
       bloc.events,
       contains(
-        const UpdateUserProfile(nombre: "Ana O'Connor", telefono: '0987654321'),
+        const UpdateUserProfile(
+          nombre: "Ana O'Connor",
+          telefono: '+525500000000',
+        ),
       ),
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -162,7 +165,7 @@ void main() {
       const Right(
         UserProfile(
           nombre: "Ana O'Connor",
-          telefono: '0987654321',
+          telefono: '+525500000000',
           email: 'ana@example.test',
           rol: UserRole.pasajero,
         ),
@@ -171,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text("Ana O'Connor"), findsOneWidget);
-    expect(find.text('0987654321'), findsOneWidget);
+    expect(find.text('+525500000000'), findsOneWidget);
   });
 
   testWidgets('T45-C4: rechaza nombre vacío y teléfono inválido', (
