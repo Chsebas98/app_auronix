@@ -38,6 +38,7 @@ void main() {
   late FakeSink sink;
   late FakeDialogCubit dialog;
   late CrashReportingService service;
+  FlutterExceptionHandler? installedHandler;
 
   setUp(() {
     previousFlutterHandler = FlutterError.onError;
@@ -47,6 +48,7 @@ void main() {
     dialog = FakeDialogCubit();
     service = CrashReportingService(dialogCubit: dialog, sink: sink);
     service.initialize();
+    installedHandler = FlutterError.onError;
   });
 
   tearDown(() async {
@@ -59,7 +61,11 @@ void main() {
   testWidgets('T50-C1 T50-C3 T50-C5: captura FlutterError y solicita diálogo', (
     tester,
   ) async {
-    FlutterError.onError!(
+    // TestWidgetsFlutterBinding reinstalls its own FlutterError.onError
+    // between setUp() and the test body for its own exception tracking, so
+    // the global field no longer points at CrashReportingService's handler
+    // by the time the test body runs. Invoke the captured reference instead.
+    installedHandler!(
       FlutterErrorDetails(
         exception: Exception('password: secret'),
         stack: StackTrace.fromString('at persona@example.com'),
@@ -68,7 +74,9 @@ void main() {
     expect(sink.reports, hasLength(1));
     expect(sink.reports.single.$1, isNot(contains('secret')));
     expect(sink.reports.single.$2, isNot(contains('persona@example.com')));
-    final details = FlutterErrorDetails(exception: Exception('password: secret'));
+    final details = FlutterErrorDetails(
+      exception: Exception('password: secret'),
+    );
     final errorWidget = ErrorWidget.builder(details) as ErrorWidget;
     expect(errorWidget.message, isNot(contains('secret')));
     await tester.pump();

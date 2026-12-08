@@ -9,13 +9,18 @@ void main() {
 
   test('T50-C2: sanitiza patrones en texto libre', () {
     final jwt = [
-      'ey' 'JhbGciOiJIUzI1NiJ9',
-      'ey' 'JzdWIiOiIxMjMifQ',
+      'ey'
+          'JhbGciOiJIUzI1NiJ9',
+      'ey'
+          'JzdWIiOiIxMjMifQ',
       'c2lnbmF0dXJl',
     ].join('.');
     final samples = [
       jwt,
-      'Authorization: ' 'Be' 'arer ' 'opaque-access-value',
+      'Authorization: '
+          'Be'
+          'arer '
+          'opaque-access-value',
       'persona@example.com',
       '4111 1111 1111 1111',
       '-12.3456, 77.1234',
@@ -56,7 +61,10 @@ void main() {
     final input = jsonEncode({
       'items': [
         {'PASSWORD': 'hidden', 'safe': 'test@example.com'},
-        {'cookie': ['cookie-secret'], 'card': 4111111111111111},
+        {
+          'cookie': ['cookie-secret'],
+          'card': 4111111111111111,
+        },
         {'message': 'token: unquoted secret, safe: yes'},
         {'token': 'escaped "secret"'},
       ],
