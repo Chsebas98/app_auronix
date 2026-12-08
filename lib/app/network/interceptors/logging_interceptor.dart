@@ -1,3 +1,4 @@
+import 'package:auronix_app/app/network/sensitive_field_keys.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -7,20 +8,6 @@ import 'package:flutter/foundation.dart';
 /// sin filtrar, y con `requestBody: true`/`responseBody: true` eso incluye
 /// la contraseña de un login o los tokens de una respuesta de refresh.
 class LoggingInterceptor extends Interceptor {
-  static const _maskedHeaderKeys = {'authorization', 'cookie', 'set-cookie'};
-
-  static const _maskedBodyKeys = {
-    'password',
-    'contrasena',
-    'contraseña',
-    'token',
-    'token_access',
-    'token_refresh',
-    'access_token',
-    'refresh_token',
-    'idempotency-key',
-  };
-
   static const _mask = '***';
 
   @override
@@ -55,7 +42,7 @@ class LoggingInterceptor extends Interceptor {
     return headers.map(
       (key, value) => MapEntry(
         key,
-        _maskedHeaderKeys.contains(key.toLowerCase()) ? _mask : value,
+        maskedHeaderKeys.contains(key.toLowerCase()) ? _mask : value,
       ),
     );
   }
@@ -72,7 +59,7 @@ class LoggingInterceptor extends Interceptor {
       return data.map(
         (key, value) => MapEntry(
           key,
-          _maskedBodyKeys.contains(key.toString().toLowerCase())
+          maskedBodyKeys.contains(key.toString().toLowerCase())
               ? _mask
               : _sanitizeBody(value),
         ),

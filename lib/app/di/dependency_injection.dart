@@ -10,6 +10,7 @@ import 'package:auronix_app/app/database/db_constants.dart';
 import 'package:auronix_app/app/environments/environment.dart';
 import 'package:auronix_app/app/environments/flavors/env_base_config.dart';
 import 'package:auronix_app/app/network/connectivity_bloc.dart';
+import 'package:auronix_app/app/network/crash_reporting_service.dart';
 import 'package:auronix_app/app/network/websocket_manager.dart';
 import 'package:auronix_app/features/auth/auth.dart';
 import 'package:auronix_app/features/auth/data/datasources/auth_local_services.dart';
@@ -100,6 +101,10 @@ Future<void> initDependencies() async {
   );
 
   sl.registerLazySingleton<DialogCubit>(() => DialogCubit());
+  sl.registerLazySingleton<CrashReportingService>(
+    () => CrashReportingService(dialogCubit: sl<DialogCubit>()),
+  );
+  sl<CrashReportingService>().initialize();
 
   sl.registerLazySingleton<CacheOptions>(
     () => CacheOptions(
