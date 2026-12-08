@@ -55,9 +55,7 @@ void main() {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final source = await entity.readAsString();
       importedPackages.addAll(
-        packageImport
-            .allMatches(source)
-            .map((match) => match.group(1)!),
+        packageImport.allMatches(source).map((match) => match.group(1)!),
       );
     }
 
