@@ -9,6 +9,7 @@ import 'package:auronix_app/app/database/auth_local_db_datasource.dart';
 import 'package:auronix_app/app/database/db_constants.dart';
 import 'package:auronix_app/app/environments/environment.dart';
 import 'package:auronix_app/app/environments/flavors/env_base_config.dart';
+import 'package:auronix_app/app/network/connectivity_bloc.dart';
 import 'package:auronix_app/app/network/crash_reporting_service.dart';
 import 'package:auronix_app/app/network/websocket_manager.dart';
 import 'package:auronix_app/features/auth/auth.dart';
@@ -302,6 +303,9 @@ Future<void> initDependencies() async {
   // quien envia posicion (conductor) y quien la escucha (cliente).
   sl.registerLazySingleton<WebSocketManager>(
     () => WebSocketManager(wsBaseUrl: wsBaseUrl),
+  );
+  sl.registerLazySingleton<ConnectivityBloc>(
+    () => ConnectivityBloc(webSocketManager: sl<WebSocketManager>()),
   );
 
   sl.registerFactory<DriverPositionSender>(
