@@ -18,9 +18,11 @@ class ConnectivityBloc extends Cubit<ConnectivityState> {
     _subscription = (changes ?? source.onConnectivityChanged).listen(
       _onConnectivityChanged,
     );
-    (checkConnectivity ?? source.checkConnectivity)().then((results) {
-      if (!_receivedUpdate && !isClosed) _update(results);
-    }).catchError((Object _) {});
+    (checkConnectivity ?? source.checkConnectivity)()
+        .then((results) {
+          if (!_receivedUpdate && !isClosed) _update(results);
+        })
+        .catchError((Object _) {});
   }
 
   final WebSocketManager _webSocketManager;

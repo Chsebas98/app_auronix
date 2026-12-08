@@ -92,7 +92,8 @@ class WebSocketManager {
     if (!_wanted || _client != null) return;
     final token = activeUser?[DbConstants.colTokenAccess] as String?;
 
-    _client = StompClient(
+    late final StompClient client;
+    client = StompClient(
       config: StompConfig(
         url: _endpointUrl,
         stompConnectHeaders: token != null && token.isNotEmpty
@@ -104,16 +105,21 @@ class WebSocketManager {
             debugPrint('[WebSocketManager] error de socket: $error'),
         onStompError: (frame) =>
             debugPrint('[WebSocketManager] error STOMP: ${frame.body}'),
-        onWebSocketDone: _scheduleReconnect,
+        onWebSocketDone: () {
+          if (identical(_client, client)) _scheduleReconnect();
+        },
         onDebugMessage: (msg) => debugPrint('[WebSocketManager] $msg'),
       ),
-    )..activate();
+    );
+    _client = client;
+    client.activate();
   }
 
   void forceReconnectNow() {
     if (!_wanted || isConnected) return;
-    _client?.deactivate();
+    final oldClient = _client;
     _client = null;
+    oldClient?.deactivate();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectAttempts = 0;
@@ -132,6 +138,7 @@ class WebSocketManager {
 
   void _scheduleReconnect() {
     if (!_wanted) return;
+    final client = _client;
     final delayMs = min(
       _baseBackoff.inMilliseconds * pow(2, _reconnectAttempts).toInt(),
       _maxBackoff.inMilliseconds,
@@ -142,7 +149,7 @@ class WebSocketManager {
     );
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
-      if (!_wanted) return;
+      if (!_wanted || !identical(_client, client)) return;
       _client = null;
       _activate();
     });
