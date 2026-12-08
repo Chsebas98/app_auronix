@@ -157,9 +157,7 @@ void main() {
       },
     );
 
-    testWidgets('T46-C3: ${entry.$1} navega desde el menú', (
-      tester,
-    ) async {
+    testWidgets('T46-C3: ${entry.$1} navega desde el menú', (tester) async {
       await open(tester, entry.$1, entry.$3);
       final clientBloc = HomeClientBloc();
       addTearDown(clientBloc.close);
@@ -213,21 +211,20 @@ void main() {
     (Roles.rolUser, '/client/trips/42'),
     (Roles.rolDriver, '/driver/trips/42'),
   ]) {
-    testWidgets(
-      'T46-C2 T46-C4: ${entry.$1} carga el id de la ruta',
-      (tester) async {
-        await open(tester, entry.$1, entry.$2);
-        expect(find.byType(TripDetailScreen), findsOneWidget);
-        expect(
-          tester.widget<TripDetailScreen>(find.byType(TripDetailScreen)).tripId,
-          42,
-        );
-        expect(trips.requestedIds, [42]);
-        expect(find.byType(ClientShellTemplate), findsNothing);
-        expect(find.byType(ConductorShellTemplate), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
+    testWidgets('T46-C2 T46-C4: ${entry.$1} carga el id de la ruta', (
+      tester,
+    ) async {
+      await open(tester, entry.$1, entry.$2);
+      expect(find.byType(TripDetailScreen), findsOneWidget);
+      expect(
+        tester.widget<TripDetailScreen>(find.byType(TripDetailScreen)).tripId,
+        42,
+      );
+      expect(trips.requestedIds, [42]);
+      expect(find.byType(ClientShellTemplate), findsNothing);
+      expect(find.byType(ConductorShellTemplate), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final entry in [

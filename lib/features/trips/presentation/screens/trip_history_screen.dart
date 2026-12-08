@@ -159,9 +159,7 @@ class _TripSummaryCard extends StatelessWidget {
       ),
       isThreeLine: true,
       trailing: Text(trip.precioTotal.toStringAsFixed(2)),
-      onTap: base == null
-          ? null
-          : () => context.push('$base/trips/${trip.id}'),
+      onTap: base == null ? null : () => context.push('$base/trips/${trip.id}'),
     ),
   );
 }
