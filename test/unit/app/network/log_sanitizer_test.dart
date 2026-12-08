@@ -43,6 +43,15 @@ void main() {
     expect(result, contains('***'));
   });
 
+  test('T50-C4: oculta valores sin comillas con comas y saltos de línea', () {
+    final result = sanitizer.sanitize(
+      '{password: first, second\nthird, safe: value}',
+    );
+    expect(result, isNot(contains('first')));
+    expect(result, isNot(contains('second')));
+    expect(result, isNot(contains('third')));
+  });
+
   test('T50-C4: sanitiza JSON anidado, escapes y valores numéricos', () {
     final input = jsonEncode({
       'items': [

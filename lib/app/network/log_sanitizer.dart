@@ -53,7 +53,8 @@ class LogSanitizer {
       return value.map(_sanitizeJson).toList();
     }
     if (value is String) return _sanitizeFields(_sanitizePatterns(value));
-    if (value is num && _sanitizePatterns(value.toString()) != value.toString()) {
+    if (value is num &&
+        _sanitizePatterns(value.toString()) != value.toString()) {
       return _mask;
     }
     return value;
@@ -117,10 +118,7 @@ class LogSanitizer {
       }
       return input.length;
     }
-    var end = start;
-    while (end < input.length && !',}\n\r]'.contains(input[end])) {
-      end++;
-    }
-    return end;
+    // Unquoted Map.toString() values can themselves contain delimiters.
+    return input.length;
   }
 }
