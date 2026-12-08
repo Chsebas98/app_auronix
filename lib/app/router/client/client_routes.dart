@@ -1,8 +1,10 @@
 import 'package:auronix_app/app/router/client/client_routes_path.dart';
 import 'package:auronix_app/features/home/presentation/pages/client/client_home_page.dart';
 import 'package:auronix_app/features/home/presentation/templates/client/client_shell_template.dart';
-import 'package:auronix_app/features/client/presentation/pages/client_profile_page.dart';
 import 'package:auronix_app/features/client/presentation/pages/client_save_trips_page.dart';
+import 'package:auronix_app/features/client_profile/presentation/screens/profile_screen.dart';
+import 'package:auronix_app/features/trips/presentation/screens/trip_detail_screen.dart';
+import 'package:auronix_app/features/trips/presentation/screens/trip_history_screen.dart';
 import 'package:auronix_app/features/trips/presentation/pages/client/client_confirm_trip_page.dart';
 import 'package:auronix_app/features/trips/presentation/pages/client/client_rate_trip_page.dart';
 import 'package:auronix_app/features/trips/presentation/pages/client/client_searching_driver_page.dart';
@@ -10,6 +12,7 @@ import 'package:auronix_app/features/trips/presentation/pages/client/client_sele
 import 'package:auronix_app/features/trips/presentation/pages/client/client_start_trip_page.dart';
 import 'package:auronix_app/features/trips/presentation/pages/client/client_trip_completed_page.dart';
 import 'package:auronix_app/features/trips/presentation/pages/client/client_trip_in_progress_page.dart';
+import 'package:auronix_app/shared/pages/not_found_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
@@ -72,11 +75,26 @@ abstract final class ClientRoutes {
       ],
     ),
 
-    // ── Perfil (fullscreen, fuera del ShellRoute) ──────────────────────
+    // ── Perfil e historial (fullscreen, fuera del ShellRoute) ──────────
     GoRoute(
       path: ClientRoutesPath.profile,
       parentNavigatorKey: rootNavKey,
-      builder: (context, state) => const ClientProfilePage(),
+      builder: (context, state) => const ProfileScreen(),
+    ),
+    GoRoute(
+      path: ClientRoutesPath.tripsHistory,
+      parentNavigatorKey: rootNavKey,
+      builder: (context, state) => const TripHistoryScreen(),
+    ),
+    GoRoute(
+      path: ClientRoutesPath.tripDetail,
+      parentNavigatorKey: rootNavKey,
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id']!);
+        return id == null || id <= 0
+            ? const NotFoundScreen()
+            : TripDetailScreen(tripId: id);
+      },
     ),
   ];
 }

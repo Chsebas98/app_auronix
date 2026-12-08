@@ -4,6 +4,8 @@ class ClientRoutesPath {
   static const String home = '$base/home';
   static const String trips = '$base/trips';
   static const String profile = '$base/profile';
+  static const String tripsHistory = '$base/trips/history';
+  static const String tripDetail = '$base/trips/:id';
   static const String saveTrips = '$base/save-trips';
   static const String messages = '$base/messages';
 

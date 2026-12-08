@@ -46,25 +46,25 @@ class DriverHomeDrawer extends StatelessWidget {
             photoUrl: user.photoUrl.isNotEmpty ? user.photoUrl : null,
             // context.appColors.button = third (light) / twelveth (dark)
             roleColor: context.appColors.button,
-            onProfileTap: () => AppRouter.push(ConductorRoutesPath.vehicle),
+            onProfileTap: () => AppRouter.push(ConductorRoutesPath.profile),
             onLogout: () => _handleLogout(context),
             items: [
-              // ProfileDrawerItem(
-              //   title: 'Mi perfil',
-              //   icon: Icons.person_outline,
-              //   onTap: () => AppRouter.push(ConductorRoutesPath.profile),
-              // ),
+              ProfileDrawerItem(
+                title: 'Mi perfil',
+                icon: Icons.person_outline,
+                onTap: () => AppRouter.push(ConductorRoutesPath.profile),
+              ),
               ProfileDrawerItem(
                 title: 'Mi vehículo',
                 icon: Icons.directions_car_outlined,
                 onTap: () => AppRouter.push(ConductorRoutesPath.vehicle),
               ),
 
-              // ProfileDrawerItem(
-              //   title: 'Mis viajes',
-              //   icon: Icons.history,
-              //   onTap: () => AppRouter.push(ConductorRoutesPath.saveTrips),
-              // ),
+              ProfileDrawerItem(
+                title: 'Historial de viajes',
+                icon: Icons.history,
+                onTap: () => AppRouter.push(ConductorRoutesPath.tripsHistory),
+              ),
               ProfileDrawerItem(
                 title: 'Ganancias',
                 icon: Icons.payment,
