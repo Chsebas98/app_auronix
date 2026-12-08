@@ -32,6 +32,8 @@ class CrashReportingService {
   final LogSanitizer _sanitizer;
 
   void initialize() {
+    ErrorWidget.builder = (_) =>
+        ErrorWidget.withDetails(message: 'Algo salió mal.');
     FlutterError.onError = (details) {
       _report(details.exceptionAsString(), details.stack);
       _showErrorDialog();

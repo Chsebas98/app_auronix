@@ -4,6 +4,7 @@ import 'package:auronix_app/app/core/bloc/dialog-cubit/dialog_cubit.dart';
 import 'package:auronix_app/app/core/bloc/domain/interfaces/dialog_presentation.dart';
 import 'package:auronix_app/app/network/crash_reporting_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeSink implements CrashReportingSink {
@@ -33,6 +34,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late FlutterExceptionHandler? previousFlutterHandler;
   late ErrorCallback? previousPlatformHandler;
+  late ErrorWidgetBuilder previousErrorWidgetBuilder;
   late FakeSink sink;
   late FakeDialogCubit dialog;
   late CrashReportingService service;
@@ -40,6 +42,7 @@ void main() {
   setUp(() {
     previousFlutterHandler = FlutterError.onError;
     previousPlatformHandler = PlatformDispatcher.instance.onError;
+    previousErrorWidgetBuilder = ErrorWidget.builder;
     sink = FakeSink();
     dialog = FakeDialogCubit();
     service = CrashReportingService(dialogCubit: dialog, sink: sink);
@@ -49,6 +52,7 @@ void main() {
   tearDown(() async {
     FlutterError.onError = previousFlutterHandler;
     PlatformDispatcher.instance.onError = previousPlatformHandler;
+    ErrorWidget.builder = previousErrorWidgetBuilder;
     await dialog.close();
   });
 
@@ -64,6 +68,9 @@ void main() {
     expect(sink.reports, hasLength(1));
     expect(sink.reports.single.$1, isNot(contains('secret')));
     expect(sink.reports.single.$2, isNot(contains('persona@example.com')));
+    final details = FlutterErrorDetails(exception: Exception('password: secret'));
+    final errorWidget = ErrorWidget.builder(details) as ErrorWidget;
+    expect(errorWidget.message, isNot(contains('secret')));
     await tester.pump();
     expect(dialog.calls, [
       ('Error', 'Algo salió mal. ¿Quieres reintentar?', 'Reintentar', 'Cerrar'),
