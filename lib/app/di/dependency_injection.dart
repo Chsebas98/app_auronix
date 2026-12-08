@@ -14,7 +14,6 @@ import 'package:auronix_app/app/network/crash_reporting_service.dart';
 import 'package:auronix_app/app/network/websocket_manager.dart';
 import 'package:auronix_app/features/auth/auth.dart';
 import 'package:auronix_app/features/auth/data/datasources/auth_local_services.dart';
-import 'package:auronix_app/features/client/data/datasources/remote/client_profile_remote_datasource.dart';
 import 'package:auronix_app/features/client_profile/data/datasources/profile_remote_data_source.dart';
 import 'package:auronix_app/features/client_profile/data/repositories/profile_repository_impl.dart';
 import 'package:auronix_app/features/client_profile/domain/repositories/profile_repository.dart';
@@ -27,11 +26,6 @@ import 'package:auronix_app/features/home/domain/repositories/directions_reposit
 import 'package:auronix_app/features/home/domain/repositories/places_repository.dart';
 import 'package:auronix_app/features/home/presentation/bloc/location_search_bloc.dart';
 import 'package:auronix_app/features/trips/data/datasources/remote/places_service.dart';
-import 'package:auronix_app/features/client/presentation/bloc/client_profile_bloc.dart';
-import 'package:auronix_app/features/client/data/repositories/client_profile_repository_impl.dart';
-import 'package:auronix_app/features/client/domain/repositories/client_profile_repository.dart';
-import 'package:auronix_app/features/client/domain/usecases/get_client_profile_usecase.dart';
-import 'package:auronix_app/features/client/domain/usecases/update_client_profile_usecase.dart';
 import 'package:auronix_app/features/features.dart';
 import 'package:auronix_app/features/home/data/datasources/remote/home_driver_remote_datasource.dart';
 import 'package:auronix_app/features/home/data/repository/home_repository_impl.dart';
@@ -380,33 +374,6 @@ Future<void> initDependencies() async {
       rateDriver: sl<RateDriverUseCase>(),
       socket: sl<TripStatusSocket>(),
       positionListener: sl<ClientPositionListener>(),
-    ),
-  );
-
-  // ── 11. Perfil cliente — datasource + repository + usecases ──────────────
-
-  sl.registerLazySingleton<ClientProfileRemoteDatasource>(
-    () => ClientProfileRemoteDatasource(dio: sl<Dio>()),
-  );
-
-  sl.registerLazySingleton<ClientProfileRepository>(
-    () => ClientProfileRepositoryImpl(
-      remote: sl<ClientProfileRemoteDatasource>(),
-    ),
-  );
-
-  sl.registerLazySingleton<GetClientProfileUseCase>(
-    () => GetClientProfileUseCase(sl<ClientProfileRepository>()),
-  );
-
-  sl.registerLazySingleton<UpdateClientProfileUseCase>(
-    () => UpdateClientProfileUseCase(sl<ClientProfileRepository>()),
-  );
-
-  sl.registerFactory<ClientProfileBloc>(
-    () => ClientProfileBloc(
-      getProfile: sl<GetClientProfileUseCase>(),
-      updateProfile: sl<UpdateClientProfileUseCase>(),
     ),
   );
 
