@@ -96,6 +96,31 @@ void main() {
     },
   );
 
+  test('T49-C3: adelanta la reconexión pendiente y respeta disconnect', () async {
+    final manager = WebSocketManager(
+      wsBaseUrl: 'ws://127.0.0.1:${broker.port}',
+      baseBackoff: const Duration(seconds: 10),
+    );
+    addTearDown(manager.disconnect);
+
+    await manager.connect();
+    await broker.firstConnect;
+    await _waitUntil(() => manager.isConnected);
+    manager.forceReconnectNow();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(broker.connects, hasLength(1));
+
+    broker.dropCurrentConnection();
+    await _waitUntil(() => !manager.isConnected);
+    manager.forceReconnectNow();
+    await broker.connectAt(1).timeout(const Duration(seconds: 3));
+    await _waitUntil(() => manager.isConnected);
+    manager.disconnect();
+    manager.forceReconnectNow();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(broker.connects, hasLength(2));
+  });
+
   test(
     'T7-C2 T7-C4 T7-C7: ante una caida de conexion, reconecta sola con backoff exponencial creciente',
     () async {

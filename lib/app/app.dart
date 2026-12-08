@@ -3,8 +3,10 @@ import 'package:auronix_app/app/core/bloc/dialog-cubit/dialog_cubit.dart';
 import 'package:auronix_app/app/design/theme/app_theme.dart';
 import 'package:auronix_app/app/di/dependency_injection.dart';
 import 'package:auronix_app/app/handlers/dialog_handler.dart';
+import 'package:auronix_app/app/network/connectivity_bloc.dart';
 import 'package:auronix_app/app/router/app_router.dart';
 import 'package:auronix_app/l10n/gen/app_localizations.dart';
+import 'package:auronix_app/shared/molecules/network/network_status_banner.dart';
 import 'package:auronix_app/shared/templates/appbar/bottom-appbar/cubit/bottom_nav_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,6 +28,7 @@ class AppAuronixMain extends StatelessWidget {
         BlocProvider.value(value: sl<DialogCubit>()),
         BlocProvider.value(value: sl<PermissionCubit>()),
         BlocProvider.value(value: sl<BottomNavCubit>()),
+        BlocProvider.value(value: sl<ConnectivityBloc>()),
       ],
       child: Builder(
         builder: (context) => ScreenUtilInit(
@@ -73,7 +76,9 @@ class AppAuronixMain extends StatelessWidget {
                           return DialogHandler(
                             navigatorKey:
                                 AppRouter.instance.routerDelegate.navigatorKey,
-                            child: child ?? SizedBox.shrink(),
+                            child: NetworkStatusBanner(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           );
                         },
                       ),

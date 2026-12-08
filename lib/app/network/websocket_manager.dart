@@ -57,6 +57,7 @@ class WebSocketManager {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _wanted = false;
+  bool _activating = false;
 
   final Map<int, StreamController<DriverLocationUpdate>> _tripControllers = {};
   final Map<int, StompUnsubscribe> _tripSubscriptions = {};
@@ -77,7 +78,18 @@ class WebSocketManager {
   }
 
   Future<void> _activate() async {
+    if (_activating || !_wanted || _client != null) return;
+    _activating = true;
+    try {
+      await _activateClient();
+    } finally {
+      _activating = false;
+    }
+  }
+
+  Future<void> _activateClient() async {
     final activeUser = await _db.getActiveUserMap();
+    if (!_wanted || _client != null) return;
     final token = activeUser?[DbConstants.colTokenAccess] as String?;
 
     _client = StompClient(
@@ -96,6 +108,16 @@ class WebSocketManager {
         onDebugMessage: (msg) => debugPrint('[WebSocketManager] $msg'),
       ),
     )..activate();
+  }
+
+  void forceReconnectNow() {
+    if (!_wanted || isConnected) return;
+    _client?.deactivate();
+    _client = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempts = 0;
+    _activate();
   }
 
   void _onConnect(StompFrame frame) {
