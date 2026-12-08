@@ -51,16 +51,19 @@ void main() {
     verify: (_) => expect(socket.reconnects, 1),
   );
 
-  test('T49-C1: a late initial check cannot overwrite a newer update', () async {
-    final bloc = buildBloc();
-    changes.add([ConnectivityResult.wifi]);
-    await Future<void>.delayed(Duration.zero);
-    initial.complete([ConnectivityResult.none]);
-    await Future<void>.delayed(Duration.zero);
-    expect(bloc.state, ConnectivityState.online);
-    expect(socket.reconnects, 0);
-    await bloc.close();
-  });
+  test(
+    'T49-C1: a late initial check cannot overwrite a newer update',
+    () async {
+      final bloc = buildBloc();
+      changes.add([ConnectivityResult.wifi]);
+      await Future<void>.delayed(Duration.zero);
+      initial.complete([ConnectivityResult.none]);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state, ConnectivityState.online);
+      expect(socket.reconnects, 0);
+      await bloc.close();
+    },
+  );
 
   test('T49-C4: initial offline is detected without a stream event', () async {
     final bloc = buildBloc();
