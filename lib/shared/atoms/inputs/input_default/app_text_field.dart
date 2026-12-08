@@ -56,6 +56,7 @@ class AppTextField extends StatefulWidget {
     this.onTap,
     this.onEditingComplete,
     this.onFieldSubmitted,
+    this.inputFormatters,
     this.justUpperCase = false,
     this.justNumbers = false,
     this.justText = false,
@@ -260,6 +261,8 @@ class AppTextField extends StatefulWidget {
   // Propiedad de [TextFormField].
   final ValueChanged<String>? onFieldSubmitted;
 
+  final List<TextInputFormatter>? inputFormatters;
+
   // Condiciones para habilitar los formateadores del input.
   // Permite ingresar unicamente el - en inputFormatter propiedad de [TextFormField].
   final bool allowSeparator;
@@ -450,15 +453,17 @@ class _AppTextFieldState extends State<AppTextField> {
               onTap: widget.onTap,
               onEditingComplete: widget.onEditingComplete,
               onFieldSubmitted: widget.onFieldSubmitted,
-              inputFormatters: defaultFormatters(
-                justUpperCase: widget.justUpperCase,
-                justNumbers: widget.justNumbers,
-                allowSpecialCharacters: widget.allowSpecialCharacters,
-                hasSpace: widget.hasSpace,
-                justText: widget.justText,
-                allowSeparator: widget.allowSeparator,
-                allowTildes: widget.allowTildes,
-              ),
+              inputFormatters:
+                  widget.inputFormatters ??
+                  defaultFormatters(
+                    justUpperCase: widget.justUpperCase,
+                    justNumbers: widget.justNumbers,
+                    allowSpecialCharacters: widget.allowSpecialCharacters,
+                    hasSpace: widget.hasSpace,
+                    justText: widget.justText,
+                    allowSeparator: widget.allowSeparator,
+                    allowTildes: widget.allowTildes,
+                  ),
               enabled: widget.enabled,
               cursorWidth: widget.cursorWidth,
               cursorHeight: widget.cursorHeight,
