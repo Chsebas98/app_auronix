@@ -57,6 +57,7 @@ class WebSocketManager {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _wanted = false;
+  bool _activating = false;
 
   final Map<int, StreamController<DriverLocationUpdate>> _tripControllers = {};
   final Map<int, StompUnsubscribe> _tripSubscriptions = {};
@@ -77,10 +78,22 @@ class WebSocketManager {
   }
 
   Future<void> _activate() async {
+    if (_activating || !_wanted || _client != null) return;
+    _activating = true;
+    try {
+      await _activateClient();
+    } finally {
+      _activating = false;
+    }
+  }
+
+  Future<void> _activateClient() async {
     final activeUser = await _db.getActiveUserMap();
+    if (!_wanted || _client != null) return;
     final token = activeUser?[DbConstants.colTokenAccess] as String?;
 
-    _client = StompClient(
+    late final StompClient client;
+    client = StompClient(
       config: StompConfig(
         url: _endpointUrl,
         stompConnectHeaders: token != null && token.isNotEmpty
@@ -92,10 +105,25 @@ class WebSocketManager {
             debugPrint('[WebSocketManager] error de socket: $error'),
         onStompError: (frame) =>
             debugPrint('[WebSocketManager] error STOMP: ${frame.body}'),
-        onWebSocketDone: _scheduleReconnect,
+        onWebSocketDone: () {
+          if (identical(_client, client)) _scheduleReconnect();
+        },
         onDebugMessage: (msg) => debugPrint('[WebSocketManager] $msg'),
       ),
-    )..activate();
+    );
+    _client = client;
+    client.activate();
+  }
+
+  void forceReconnectNow() {
+    if (!_wanted || isConnected) return;
+    final oldClient = _client;
+    _client = null;
+    oldClient?.deactivate();
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempts = 0;
+    _activate();
   }
 
   void _onConnect(StompFrame frame) {
@@ -110,6 +138,7 @@ class WebSocketManager {
 
   void _scheduleReconnect() {
     if (!_wanted) return;
+    final client = _client;
     final delayMs = min(
       _baseBackoff.inMilliseconds * pow(2, _reconnectAttempts).toInt(),
       _maxBackoff.inMilliseconds,
@@ -120,7 +149,7 @@ class WebSocketManager {
     );
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
-      if (!_wanted) return;
+      if (!_wanted || !identical(_client, client)) return;
       _client = null;
       _activate();
     });

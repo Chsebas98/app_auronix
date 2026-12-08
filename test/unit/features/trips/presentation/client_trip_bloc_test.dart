@@ -253,6 +253,36 @@ void main() {
       expect(bloc.state.errorMessage, 'Sin conexión');
     });
 
+    test('T49-C6: conserva la ruta al fallar la solicitud por red', () async {
+      repo.requestTripResult = () =>
+          const Left(NetworkFailure(message: 'Sin conexión'));
+      bloc.add(
+        const ClientTripSetRouteEvent(
+          origenLatitud: -0.1,
+          origenLongitud: -78.5,
+          origenDireccion: 'Origen',
+          destinoLatitud: -0.2,
+          destinoLongitud: -78.4,
+          destinoDireccion: 'Destino',
+          distanciaEstimadaKm: 3.2,
+        ),
+      );
+      await pumpEventQueue();
+      requestTrip();
+      await pumpEventQueue();
+
+      expect(bloc.state.status, ClientTripStatus.error);
+      expect(bloc.state.errorMessage, 'Sin conexión');
+      expect(bloc.state.hasRoute, isTrue);
+      expect(bloc.state.origenLatitud, -0.1);
+      expect(bloc.state.origenLongitud, -78.5);
+      expect(bloc.state.origenDireccion, 'Origen');
+      expect(bloc.state.destinoLatitud, -0.2);
+      expect(bloc.state.destinoLongitud, -78.4);
+      expect(bloc.state.destinoDireccion, 'Destino');
+      expect(bloc.state.distanciaEstimadaKm, 3.2);
+    });
+
     test(
       'T24-C4: emite FailureState ante un conflicto de idempotencia',
       () async {
