@@ -75,7 +75,7 @@ class _TripHistoryView extends StatelessWidget {
   }
 }
 
-class _HistoryList extends StatelessWidget {
+class _HistoryList extends StatefulWidget {
   const _HistoryList({required this.history, required this.base, this.error});
 
   final PaginatedTrips history;
@@ -83,12 +83,29 @@ class _HistoryList extends StatelessWidget {
   final String? error;
 
   @override
+  State<_HistoryList> createState() => _HistoryListState();
+}
+
+class _HistoryListState extends State<_HistoryList> {
+  // Si una petición automática falla, history.hasNextPage sigue en true (la
+  // página no avanzó); como el bloc puede liberar su candado de
+  // superposición antes de que este widget vuelva a reconstruirse con el
+  // nuevo error, una notificación de scroll posterior -de ese mismo gesto-
+  // alcanza a disparar otro intento automático duplicado para la misma
+  // página. Solo se permite una petición automática por página; el botón
+  // "Reintentar" no pasa por este guard.
+  int? _autoRequestedForPage;
+
+  @override
   Widget build(BuildContext context) {
+    final history = widget.history;
+    final base = widget.base;
+    final error = widget.error;
     return Column(
       children: [
         if (error != null)
           MaterialBanner(
-            content: Text(error!),
+            content: Text(error),
             actions: [
               TextButton(
                 onPressed: () =>
@@ -114,7 +131,9 @@ class _HistoryList extends StatelessWidget {
                     history.content.isNotEmpty &&
                     notification.metrics.extentAfter < 200 &&
                     history.hasNextPage &&
-                    error == null) {
+                    error == null &&
+                    _autoRequestedForPage != history.page) {
+                  _autoRequestedForPage = history.page;
                   context.read<TripHistoryBloc>().add(const LoadMoreTrips());
                 }
                 return false;

@@ -97,7 +97,25 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
   final TripHistoryRepository _repository;
   final int pageSize;
   int _generation = 0;
-  int? _loadingPageGeneration;
+  bool _loadMorePending = false;
+
+  // Un solo gesto de scroll dispara varias ScrollNotification seguidas
+  // (update/overscroll/end/userScroll), cada una despachando su propio
+  // LoadMoreTrips() antes de que termine de procesarse la anterior.
+  // asyncExpand (el transformer por defecto) pausa la suscripción al
+  // stream de eventos mientras procesa uno, así que un LoadMoreTrips
+  // despachado durante esa pausa no llega a su handler hasta que el
+  // anterior ya terminó -momento en el que el guard interno ya se
+  // reseteó-, y acaba reintentando la misma página. Hay que cortarlo
+  // aquí, en add(), antes de que el evento entre al stream.
+  @override
+  void add(TripHistoryEvent event) {
+    if (event is LoadMoreTrips) {
+      if (_loadMorePending) return;
+      _loadMorePending = true;
+    }
+    super.add(event);
+  }
 
   Future<void> _loadHistory(Emitter<TripHistoryState> emit) async {
     final generation = ++_generation;
@@ -114,19 +132,14 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
     LoadMoreTrips event,
     Emitter<TripHistoryState> emit,
   ) async {
-    final current = switch (state) {
-      TripHistoryLoaded(:final history) => history,
-      TripHistoryError(:final history) => history,
-      _ => null,
-    };
-    if (current == null ||
-        !current.hasNextPage ||
-        _loadingPageGeneration == _generation) {
-      return;
-    }
-    final generation = _generation;
-    _loadingPageGeneration = generation;
     try {
+      final current = switch (state) {
+        TripHistoryLoaded(:final history) => history,
+        TripHistoryError(:final history) => history,
+        _ => null,
+      };
+      if (current == null || !current.hasNextPage) return;
+      final generation = _generation;
       final result = await _repository.getHistory(
         page: current.page + 1,
         size: pageSize,
@@ -153,7 +166,7 @@ class TripHistoryBloc extends Bloc<TripHistoryEvent, TripHistoryState> {
         },
       );
     } finally {
-      if (_loadingPageGeneration == generation) _loadingPageGeneration = null;
+      _loadMorePending = false;
     }
   }
 
