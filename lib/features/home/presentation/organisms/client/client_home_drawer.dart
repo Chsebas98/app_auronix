@@ -56,11 +56,11 @@ class ClientHomeDrawer extends StatelessWidget {
                 icon: Icons.person_outline,
                 onTap: () => AppRouter.push(ClientRoutesPath.profile),
               ),
-              // ProfileDrawerItem(
-              //   title: 'Mis viajes',
-              //   icon: Icons.history,
-              //   onTap: () => AppRouter.push(ClientRoutesPath.saveTrips),
-              // ),
+              ProfileDrawerItem(
+                title: 'Historial de viajes',
+                icon: Icons.history,
+                onTap: () => AppRouter.push(ClientRoutesPath.tripsHistory),
+              ),
               ProfileDrawerItem(
                 title: 'Metodos de pago',
                 icon: Icons.payment,
