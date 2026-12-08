@@ -1,6 +1,5 @@
 import 'package:auronix_app/app/design/theme/theme_extensions.dart';
 import 'package:auronix_app/shared/atoms/spacing/app_spacing.dart';
-import 'package:auronix_app/shared/atoms/text/app_text.dart';
 import 'package:flutter/material.dart';
 
 enum AppButtonVariant { filled, outlined }
@@ -77,8 +76,14 @@ class AppButton extends StatelessWidget {
       );
     }
 
+    // Se usa [Text] en lugar de [AppText] porque [AppText] se basa en
+    // AutoSizeText, cuyo RenderObject no soporta cálculos de dimensiones
+    // intrínsecas. Eso rompe este botón cuando se usa como acción de un
+    // [AlertDialog], ya que este envuelve sus acciones en [IntrinsicWidth].
+    final style = Theme.of(context).textTheme.labelLarge;
+
     if (icon == null) {
-      return AppText(label, variant: AppTextVariant.labelLarge);
+      return Text(label, style: style);
     }
 
     return Row(
@@ -86,7 +91,7 @@ class AppButton extends StatelessWidget {
       children: [
         icon!,
         SizedBox(width: AppSpacing.x2),
-        AppText(label, variant: AppTextVariant.labelLarge),
+        Text(label, style: style),
       ],
     );
   }

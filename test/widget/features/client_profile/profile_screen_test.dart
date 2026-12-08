@@ -28,8 +28,9 @@ class _ProfileRepository implements ProfileRepository {
   UserProfile? submitted;
 
   @override
-  Future<Either<Failure, UserProfile>> getProfile() async =>
-      const Right(_profile);
+  Future<Either<Failure, UserProfile>> getProfile() async {
+    return const Right(_profile);
+  }
 
   @override
   Future<Either<Failure, UserProfile>> updateProfile(UserProfile profile) {
@@ -82,6 +83,16 @@ void main() {
     await sl.unregister<ProfileBloc>();
   });
 
+  // El pump "fake" de flutter_test no drena por sí solo el microtask que
+  // resuelve un Future real (p.ej. un Completer completado desde el test);
+  // sin este flush, pumpAndSettle() nunca ve el cambio de estado y agota su
+  // límite de reintentos.
+  Future<void> flushMicrotasks(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await Future<void>.delayed(Duration.zero);
+    });
+  }
+
   Future<void> showScreen(WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
@@ -92,16 +103,20 @@ void main() {
         designSize: const Size(390, 844),
         builder: (_, _) => MaterialApp(
           theme: AppTheme.light,
-          home: ExcludeSemantics(
-            child: BlocProvider<SessionBloc>.value(
-              value: session,
-              child: const ProfileScreen(),
-            ),
+          // Se excluye semantics a nivel de MaterialApp.builder (y no solo
+          // en `home`) porque showDialog() empuja el modal como una ruta
+          // más sobre el mismo Navigator: envolver solo `home` no cubre esa
+          // ruta. Ver comentario equivalente en login_form_test.dart.
+          builder: (_, child) => ExcludeSemantics(child: child),
+          home: BlocProvider<SessionBloc>.value(
+            value: session,
+            child: const ProfileScreen(),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await flushMicrotasks(tester);
+    await tester.pump();
   }
 
   Future<void> openEditor(WidgetTester tester) async {
@@ -171,6 +186,7 @@ void main() {
         ),
       ),
     );
+    await flushMicrotasks(tester);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text("Ana O'Connor"), findsOneWidget);
@@ -215,6 +231,7 @@ void main() {
     repository.pendingUpdate.complete(
       const Left(NetworkFailure(message: 'Sin conexión')),
     );
+    await flushMicrotasks(tester);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('Sin conexión'), findsWidgets);

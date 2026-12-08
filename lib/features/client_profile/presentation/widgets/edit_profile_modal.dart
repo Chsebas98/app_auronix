@@ -2,7 +2,6 @@ import 'package:auronix_app/features/client_profile/domain/entities/user_profile
 import 'package:auronix_app/features/client_profile/presentation/bloc/profile_bloc.dart';
 import 'package:auronix_app/shared/atoms/buttons/app_button.dart';
 import 'package:auronix_app/shared/atoms/inputs/input_default/app_text_field.dart';
-import 'package:auronix_app/shared/atoms/text/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -60,10 +59,18 @@ class _EditProfileModalState extends State<EditProfileModal> {
         final valid =
             _validateName(_name.text) == null &&
             _validatePhone(_phone.text) == null;
+        // Se usa [Text] en lugar de [AppText] para el título y el mensaje de
+        // error porque [AlertDialog] envuelve todo su contenido (título,
+        // contenido y acciones) en un único [IntrinsicWidth], y el
+        // RenderObject de [AppText] (basado en AutoSizeText) no soporta
+        // cálculos de dimensiones intrínsecas.
         return PopScope(
           canPop: !updating,
           child: AlertDialog(
-            title: const AppText('Editar perfil'),
+            title: Text(
+              'Editar perfil',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
             content: SingleChildScrollView(
               child: Form(
                 key: _formKey,
@@ -96,7 +103,11 @@ class _EditProfileModalState extends State<EditProfileModal> {
                       validator: _validatePhone,
                       onChanged: (_) => setState(() {}),
                     ),
-                    if (state is ProfileError) AppText(state.message),
+                    if (state is ProfileError)
+                      Text(
+                        state.message,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                   ],
                 ),
               ),
